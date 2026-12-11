@@ -196,7 +196,7 @@ Future<void> fonts() async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(fonts);
-  for (final width in [390, 768, 1440]) {
+  for (final width in [390, 768, 1105, 1440]) {
     for (final lang in ['en', 'ar']) {
       for (final theme in ['light', 'dark']) {
         testWidgets('$width $lang $theme dashboards and features', (t) async {
@@ -251,6 +251,34 @@ void main() {
             });
             await t.pumpAndSettle();
             expect(s.reduced, isTrue);
+            if (role == 'admin' && width >= 768) {
+              final centers =
+                  [
+                    Icons.school_outlined,
+                    Icons.groups_2_outlined,
+                    Icons.fact_check_outlined,
+                    Icons.mark_chat_unread_outlined,
+                  ].map(
+                    (icon) => t
+                        .getCenter(
+                          find
+                              .descendant(
+                                of: find.byType(IntrinsicHeight),
+                                matching: find.byIcon(icon),
+                              )
+                              .first,
+                        )
+                        .dy,
+                  );
+              expect(
+                centers.toSet(),
+                hasLength(1),
+                reason: 'Keep all four summary tiles in the same row',
+              );
+              if (width == 1105 && theme == 'dark' && lang == 'en') {
+                await capture('admin-1105-en-dark');
+              }
+            }
             expect(t.takeException(), isNull, reason: role);
             if (role == 'admin' &&
                 width == 390 &&

@@ -129,20 +129,21 @@ extension Overview on SchoolState {
     String value,
     IconData icon,
     int tone, {
+    required bool compact,
     String? detail,
     VoidCallback? onTap,
   }) {
-    final compact = MediaQuery.sizeOf(ctx).width < 660 || ctx.bigText;
+    final number = Text(
+      value,
+      style: Ui.heading.copyWith(fontSize: compact ? 23 : 26, height: 1.22),
+      textDirection: TextDirection.ltr,
+    );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(name, style: ctx.meta.copyWith(fontWeight: FontWeight.w500)),
         const SizedBox(height: 3),
-        Text(
-          value,
-          style: Ui.heading.copyWith(fontSize: 26, height: 1.22),
-          textDirection: TextDirection.ltr,
-        ),
+        if (!compact) number,
         if (detail != null)
           Text(detail, style: ctx.meta.copyWith(fontSize: 12)),
       ],
@@ -151,7 +152,12 @@ extension Overview on SchoolState {
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Glyph(icon, tone, size: 36),
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [Glyph(icon, tone, size: 34), number],
+              ),
               const SizedBox(height: 10),
               text,
             ],
@@ -177,74 +183,86 @@ extension Overview on SchoolState {
     int active(String role) =>
         users.where((a) => a['role'] == role && a['active']).length;
     final Data? coverage = state['coverage'];
-    return flow(
-      [
-        if (admin) ...[
-          for (final k in ['student', 'teacher'])
+    return LayoutBuilder(
+      builder: (ctx, bounds) {
+        final width = bounds.maxWidth;
+        final int cols = admin
+            ? (width >= 702 && !ctx.bigText ? 4 : 2)
+            : (width >= 525 && !ctx.bigText ? 3 : 2);
+        final compact = ctx.bigText || (width - 14 * (cols - 1)) / cols < 216;
+        return flow(
+          [
+            if (admin) ...[
+              for (final k in ['student', 'teacher'])
+                metric(
+                  ctx,
+                  k == 'student'
+                      ? tr('Active students', 'الطلاب النشطون')
+                      : tr('Active teachers', 'المدرسون النشطون'),
+                  state.containsKey('accounts') ? "${active(k)}" : '—',
+                  k == 'student'
+                      ? Icons.school_outlined
+                      : Icons.groups_2_outlined,
+                  k == 'student' ? 0 : 1,
+                  compact: compact,
+                  onTap: () =>
+                      go('accounts', data: {'role': k, 'status': 'active'}),
+                ),
+              metric(
+                ctx,
+                tr('Recorded today', 'الحضور المسجّل اليوم'),
+                coverage == null || active('student') == 0
+                    ? '—'
+                    : "${coverage['recorded']} / ${active('student')}",
+                Icons.fact_check_outlined,
+                2,
+                detail: coverage == null
+                    ? null
+                    : active('student') == 0
+                    ? tr('No active students', 'لا يوجد طلاب نشطون')
+                    : tr(
+                        "${coverage['missing']} unrecorded · ${coverage['absent']} absent",
+                        "غير مسجّل ${coverage['missing']} · غائب ${coverage['absent']}",
+                      ),
+                compact: compact,
+                onTap: () => go('history'),
+              ),
+            ] else ...[
+              metric(
+                ctx,
+                tr('Assigned sections', 'الشعب المكلّف بها'),
+                "${rows('assignments').map((a) => a['section_id']).toSet().length}",
+                Icons.school_outlined,
+                0,
+                compact: compact,
+                onTap: settings,
+              ),
+              metric(
+                ctx,
+                label('homework'),
+                "${posts('assign').length}",
+                Icons.book_outlined,
+                1,
+                compact: compact,
+                onTap: () => go('assign'),
+              ),
+            ],
             metric(
               ctx,
-              k == 'student'
-                  ? tr('Active students', 'الطلاب النشطون')
-                  : tr('Active teachers', 'المدرسون النشطون'),
-              state.containsKey('accounts') ? "${active(k)}" : '—',
-              k == 'student' ? Icons.school_outlined : Icons.groups_2_outlined,
-              k == 'student' ? 0 : 1,
-              onTap: () =>
-                  go('accounts', data: {'role': k, 'status': 'active'}),
+              tr('Unread messages', 'الرسائل غير المقروءة'),
+              state.containsKey('counts') ? '$unread' : '—',
+              Icons.mark_chat_unread_outlined,
+              3,
+              compact: compact,
+              onTap: () => go(messageKey),
             ),
-          metric(
-            ctx,
-            tr('Recorded today', 'الحضور المسجّل اليوم'),
-            coverage == null || active('student') == 0
-                ? '—'
-                : "${coverage['recorded']} / ${active('student')}",
-            Icons.fact_check_outlined,
-            2,
-            detail: coverage == null
-                ? null
-                : active('student') == 0
-                ? tr('No active students', 'لا يوجد طلاب نشطون')
-                : tr(
-                    "${coverage['missing']} unrecorded · ${coverage['absent']} absent",
-                    "غير مسجّل ${coverage['missing']} · غائب ${coverage['absent']}",
-                  ),
-            onTap: () => go('history'),
-          ),
-        ] else ...[
-          metric(
-            ctx,
-            tr('Assigned sections', 'الشعب المكلّف بها'),
-            "${rows('assignments').map((a) => a['section_id']).toSet().length}",
-            Icons.school_outlined,
-            0,
-            onTap: settings,
-          ),
-          metric(
-            ctx,
-            label('homework'),
-            "${posts('assign').length}",
-            Icons.book_outlined,
-            1,
-            onTap: () => go('assign'),
-          ),
-        ],
-        metric(
-          ctx,
-          tr('Unread messages', 'الرسائل غير المقروءة'),
-          state.containsKey('counts') ? '$unread' : '—',
-          Icons.mark_chat_unread_outlined,
-          3,
-          onTap: () => go(messageKey),
-        ),
-      ],
-      columns: admin ? 4 : 3,
-      minWidth: ctx.bigText
-          ? 220
-          : MediaQuery.sizeOf(ctx).width < 660
-          ? 135
-          : 215,
-      equal: true,
-      gap: 14,
+          ],
+          columns: cols,
+          minWidth: ctx.bigText ? 220 : 135,
+          equal: true,
+          gap: 14,
+        );
+      },
     );
   }
 

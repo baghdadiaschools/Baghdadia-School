@@ -2,7 +2,7 @@
 
 ## Responsive redesign
 
-- All 18 Flutter tests passed. Twelve combinations cover 390, 768 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
+- All 22 Flutter tests passed. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. At the three wider sizes the tests also check that all four administrator summary icons share a row. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
 - The additional phone test focuses the Arabic message composer with 150% text and a simulated keyboard. It checks that the input stays above the settings control and both remain above the keyboard.
 - The release web build and HTTP/PostgreSQL suite passed, including a separate live Flutter HTTP client test. New checks cover recorded, absent and missing totals and limit activity summaries to administrators. Activity contains only editor name, action and timestamp.
 - Flutter analysis reported five informational notices (four SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
