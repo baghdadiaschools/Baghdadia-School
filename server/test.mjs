@@ -72,7 +72,30 @@ try {
     s = client(),
     s2 = client(),
     x = client();
-  await a("login", { code: await bootstrap("Principal", "001") });
+  if (process.argv.includes("--web")) {
+    const { prepareWebsite } = await import("./host.mjs");
+    const initial = secret();
+    process.env.INITIAL_ADMIN_CODE = initial;
+    await prepareWebsite();
+    assert.equal(process.env.INITIAL_ADMIN_CODE, undefined);
+    const url = "http://127.0.0.1:" + server.address().port;
+    assert.equal((await (await fetch(url + "/healthz")).json()).ready, true);
+    const page = await (await fetch(url)).text();
+    assert.ok(page.includes("flutter_bootstrap.js") && !page.includes(initial));
+    for (const path of [
+      "/main.dart.js",
+      "/assets/assets/intro.mp4",
+      "/sounds.js",
+    ])
+      assert.equal((await fetch(url + path, { method: "HEAD" })).status, 200);
+    for (const path of ["/.env", "/server/main.mjs", "/001.sql"])
+      assert.equal((await fetch(url + path)).status, 404);
+    await a("login", { code: initial });
+    await pool.query("update accounts set name='Principal' where id=1");
+    console.log(
+      "PASS release website, DB health, private file isolation and initial admin login",
+    );
+  } else await a("login", { code: await bootstrap("Principal", "001") });
   await a("disable", { id: 1 }, "last");
   const add = async (kind, name, props = {}) =>
     (await a("catalog", { kind, name, ...props })).id;
@@ -292,4 +315,3 @@ try {
     rmSync(".pgtest" + process.pid, { recursive: true });
   } else await pg.stop();
 }
-

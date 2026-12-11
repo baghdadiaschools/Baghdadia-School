@@ -14,7 +14,31 @@ export const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 8 });
 export const app = express();
 if (process.env.TRUST_LOCAL_PROXY === "1") app.set("trust proxy", "loopback");
 pool.on("error", () => console.error("Database connection lost"));
-app.use(helmet(), express.json({ limit: "15mb", inflate: false }));
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        "script-src": [
+          "'self'",
+          "'wasm-unsafe-eval'",
+          "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/",
+        ],
+        "worker-src": ["'self'", "blob:"],
+        "connect-src": [
+          "'self'",
+          "blob:",
+          "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/",
+          "https://fonts.gstatic.com",
+        ],
+        "media-src": ["'self'", "blob:"],
+        "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+        "img-src": ["'self'", "data:", "blob:"],
+        "upgrade-insecure-requests": process.env.RENDER === "true" ? [] : null,
+      },
+    },
+  }),
+  express.json({ limit: "15mb", inflate: false }),
+);
 const digest = (x) => createHmac("sha256", PEPPER).update(x).digest("hex");
 const random = () => randomBytes(32).toString("hex");
 function check(ok, key = "invalid", status = 400) {
@@ -71,8 +95,14 @@ export async function migrate() {
         "insert into migrations values(1);commit",
     );
 }
-export async function bootstrap(name, id) {
-  const c = await issue();
+export async function bootstrap(name, id, generated) {
+  const c = generated
+    ? {
+        code: generated,
+        lookup: digest("code" + generated),
+        hash: await hash(generated),
+      }
+    : await issue();
   const r = await pool.query(
     "insert into accounts(name,school_id,role,lookup,hash) select $1,$2,'admin',$3,$4 where not exists(select from accounts) returning id",
     [str(name), str(id), c.lookup, c.hash],

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: baghdadia-school
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: bash render-build.sh
+    startCommand: node server/host.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24.21.0"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: baghdadia-school-db
+          property: connectionString
+      - key: PEPPER
+        generateValue: true
+      - key: INITIAL_ADMIN_CODE
+        generateValue: true
+      - key: SCHOOL_TZ
+        value: Asia/Baghdad
+databases:
+  - name: baghdadia-school-db
+    plan: free
+    region: frankfurt
+    ipAllowList: []

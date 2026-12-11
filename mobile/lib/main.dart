@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'sound_stub.dart' if (dart.library.js_interop) 'sound_web.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -34,10 +35,12 @@ const vault = FlutterSecureStorage(
   ),
 );
 const channel = MethodChannel('school/sound');
-const endpoint = String.fromEnvironment(
-  'API_URL',
-  defaultValue: 'http://10.0.2.2:4100',
-);
+final endpoint = kIsWeb
+    ? Uri.base.origin
+    : const String.fromEnvironment(
+        'API_URL',
+        defaultValue: 'http://10.0.2.2:4100',
+      );
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const School());
@@ -59,7 +62,10 @@ class Api {
   }
 
   Future<Data> call(String action, [Data body = const {}]) async {
-    if (kReleaseMode && !endpoint.startsWith('https://')) throw 'https';
+    if (kReleaseMode &&
+        !endpoint.startsWith('https://') &&
+        !(kIsWeb && ['localhost', '127.0.0.1'].contains(Uri.base.host)))
+      throw 'https';
     final res = await http
         .post(
           Uri.parse('$endpoint/api/$action'),
@@ -352,6 +358,10 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       return;
     }
     lastSound = DateTime.now();
+    if (kIsWeb) {
+      webSound(sound, (prefs['volume'] ?? .35).toDouble());
+      return;
+    }
     channel
         .invokeMethod<void>('play', {
           'id': sound,
