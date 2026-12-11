@@ -19,17 +19,20 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:video_player/video_player.dart';
 part 'school.dart';
 part 'design.dart';
+part 'motion.dart';
+part 'illustrations.dart';
 part 'overview.dart';
 part 'workspace.dart';
 part 'forms.dart';
 part 'features.dart';
 
 typedef Data = Map<String, dynamic>;
-const blue = Color(0xff033599),
-    gold = Color(0xfff5e413),
+const logoBlue = Color(0xff033599),
+    blue = Color(0xff0b3995),
+    gold = Color(0xffffe34d),
     navy = Color(0xff0c1426),
-    ink = Color(0xff17233d),
-    snow = Color(0xfff5f7fb);
+    ink = Color(0xff192747),
+    snow = Color(0xfff7f9ff);
 const schoolEn = 'Al-Baghdadia Schools Group',
     schoolAr = 'مجموعة مدارس البغدادية';
 const vault = FlutterSecureStorage(
@@ -147,6 +150,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    readTransparency();
     boot();
   }
 
@@ -160,9 +164,28 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  bool solidGlass = false;
+  Future<void> readTransparency() async {
+    if (widget.api != null) return;
+    try {
+      final requested = kIsWeb
+          ? webSolid()
+          : defaultTargetPlatform == TargetPlatform.iOS ||
+                defaultTargetPlatform == TargetPlatform.android
+          ? (await channel.invokeMethod<bool>('reduceTransparency') ?? false)
+          : true;
+      if (requested != solidGlass) update(() => solidGlass = requested);
+    } catch (_) {
+      update(() => solidGlass = true);
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) poll();
+    if (state == AppLifecycleState.resumed) {
+      readTransparency();
+      poll();
+    }
   }
 
   void update([VoidCallback? f]) {
@@ -340,11 +363,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
         );
   void toast(String msg, {bool ok = false, bool stars = false}) {
     final icon = Icon(
-      stars
-          ? Icons.auto_awesome_rounded
-          : ok
-          ? Icons.check_circle
-          : Icons.info_outline,
+      ok ? Icons.check_circle : Icons.info_outline,
       color: gold,
     );
     messenger.currentState
@@ -353,6 +372,12 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
         SnackBar(
           backgroundColor: blue,
           behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            badgeExtent(nav.currentContext!) + 24,
+          ),
           content: Row(
             children: [
               reduced
@@ -361,6 +386,12 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
                         .animate()
                         .scale(duration: 430.ms, curve: Curves.easeOutBack)
                         .rotate(begin: -.2, end: 0),
+              if (stars && ok && !reduced)
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 16,
+                  color: gold,
+                ).animate().scale(duration: 380.ms, curve: Curves.easeOutBack),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(msg, style: const TextStyle(color: Colors.white)),
@@ -484,7 +515,9 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     reduced =
-        MediaQuery.disableAnimationsOf(context) || prefs['motion'] == 'reduced';
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context) ||
+        prefs['motion'] == 'reduced';
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       navigatorKey: nav,
@@ -511,7 +544,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
           child: starting
               ? Scaffold(
                   key: const ValueKey('intro'),
-                  backgroundColor: blue,
+                  backgroundColor: logoBlue,
                   body: Center(
                     child: AspectRatio(
                       aspectRatio: 1,

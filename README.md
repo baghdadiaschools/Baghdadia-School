@@ -113,3 +113,9 @@ On an empty database the service creates the administrator إدارة المدر
 Signing in from a web browser enrolls that browser profile as the one device. Use a regular, trusted browser profile and keep site data intact. Clearing site data, switching browsers or moving to a phone requires an administrator reset. Keep a second administrator for recovery.
 
 To verify locally, build from mobile with `flutter build web --release --no-web-resources-cdn --no-wasm-dry-run` and run `node test.mjs --web` from server. This uses a disposable PostgreSQL cluster.
+
+## Interface assets
+
+[Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) and [Tajawal](https://github.com/google/fonts/tree/main/ofl/tajawal) are bundled locally. Keep their SIL Open Font License notices in [mobile/fonts](mobile/fonts) with any copies. The dashboard illustrations are drawn by Flutter in `illustrations.dart` and `design.dart`.
+
+The floating settings control reserves extra space for the keyboard, forms and chat. An opaque control replaces blur when high contrast or accessible navigation is enabled, when supported system preferences request reduced transparency, or when the platform preference check fails. Device support for transparency preferences varies. System reduced motion takes precedence over the saved motion choice.

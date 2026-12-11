@@ -42,13 +42,14 @@ extension Overview on SchoolState {
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
-      child: ColoredBox(
-        color: blue,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: Ui.banner),
         child: LayoutBuilder(
           builder: (context, c) {
             final art = min(admin ? 210.0 : 148.0, c.maxWidth * .39);
             return Stack(
               children: [
+                Positioned.fill(child: CustomPaint(painter: BannerSky(ar))),
                 if (!ctx.bigText && c.maxWidth >= 335)
                   PositionedDirectional(
                     end: 0,
@@ -57,9 +58,7 @@ extension Overview on SchoolState {
                     height: art * 190 / 480,
                     child: Transform.flip(
                       flipX: ar,
-                      child: const RepaintBoundary(
-                        child: CustomPaint(painter: Campus()),
-                      ),
+                      child: CampusScene(reduced),
                     ),
                   ),
                 Padding(
@@ -92,9 +91,9 @@ extension Overview on SchoolState {
                       Text(
                         "${tr('Welcome', 'أهلاً بك')}${ar ? '،' : ','} ${me['name']}",
                         style: TextStyle(
-                          fontSize: 23,
-                          height: 1.45,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 24,
+                          height: 1.36,
+                          fontWeight: FontWeight.w800,
                           color: Colors.white,
                         ),
                       ),
@@ -163,13 +162,19 @@ extension Overview on SchoolState {
               Expanded(child: text),
             ],
           );
-    return onTap == null
+    final card = onTap == null
         ? Panel(child, padding: 16)
         : Press(
             onTap: onTap,
             reduced: reduced,
             child: Padding(padding: const EdgeInsets.all(16), child: child),
           );
+    return Reveal(
+      card,
+      index: tone,
+      reduced: reduced,
+      key: ValueKey('metric-$tone'),
+    );
   }
 
   Widget metrics(BuildContext ctx) {
@@ -286,44 +291,32 @@ extension Overview on SchoolState {
 
   Widget quick(BuildContext ctx, String k, int i, double side) {
     final detail = tileDetail(k);
-    final size = (side * .38).clamp(48.0, 78.0);
-    final tone = [0, 3, 2, 1, 4, 5][i];
-    return enter(
+    final size = (side * .49).clamp(54.0, 97.0);
+    return Reveal(
       Semantics(
         button: true,
         tooltip: label(k),
         child: Press(
           key: ValueKey('square-$k'),
+          tile: i,
           reduced: reduced,
           onTap: () => go(k),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: side - 2),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  badge(
-                    count(k),
-                    Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: ctx.tint(tone),
-                      ),
-                      child: Icon(
-                        icons[k],
-                        color: ctx.tone(tone),
-                        size: size * .61,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  badge(count(k), SchoolIcon(k, size)),
+                  const SizedBox(height: 6),
                   Text(
                     tileTitle(k),
                     textAlign: TextAlign.center,
-                    style: Ui.strong.copyWith(fontSize: side >= 180 ? 17 : 15),
+                    style: Ui.strong.copyWith(
+                      fontSize: side >= 180 ? 18 : 15.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   if (student &&
                       detail == null &&
@@ -348,7 +341,9 @@ extension Overview on SchoolState {
           ),
         ),
       ),
-      i + 1,
+      key: ValueKey('reveal-$k'),
+      index: i + 1,
+      reduced: reduced,
     );
   }
 
@@ -592,7 +587,10 @@ extension Overview on SchoolState {
     ]),
   );
   List<Widget> sideUpdates(BuildContext ctx) => [
-    if (admin) ...[scheduleStatus(ctx), activity(ctx)],
+    if (admin) ...[
+      scheduleStatus(ctx),
+      Reveal(activity(ctx), reduced: reduced, index: 1),
+    ],
     if (teacher) ...[
       Panel(
         stackOf([
@@ -607,7 +605,7 @@ extension Overview on SchoolState {
             ),
         ]),
       ),
-      recent(ctx),
+      Reveal(recent(ctx), reduced: reduced, index: 1),
     ],
   ];
 
@@ -647,21 +645,33 @@ extension Overview on SchoolState {
           width: width,
           child: stackOf([
             actions(ctx),
-            if (student) assistantTile(ctx, width),
+            if (student)
+              Reveal(assistantTile(ctx, width), reduced: reduced, index: 2),
           ]),
         );
         final lead = student
-            ? tomorrow(
-                ctx,
-                rowPadding: wide
-                    ? max(6.0, 6 + (width * 1.5 + 8 - 442) / 14)
-                    : 6,
+            ? Reveal(
+                tomorrow(
+                  ctx,
+                  rowPadding: wide
+                      ? max(6.0, 6 + (width * 1.5 + 8 - 442) / 14)
+                      : 6,
+                ),
+                reduced: reduced,
               )
-            : enter(welcome(ctx), 0);
+            : Reveal(welcome(ctx), reduced: reduced);
         final summaries = [
-          if (!student) ...[enter(metrics(ctx), 1), recent(ctx, hw: teacher)],
+          if (!student) ...[
+            metrics(ctx),
+            Reveal(
+              recent(ctx, hw: teacher),
+              key: const ValueKey('recent'),
+              index: 1,
+              reduced: reduced,
+            ),
+          ],
         ];
-        if (!wide)
+        if (!wide) {
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
@@ -672,6 +682,7 @@ extension Overview on SchoolState {
               ], gap: 20),
             ),
           );
+        }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -754,38 +765,41 @@ extension Overview on SchoolState {
     return Panel(
       stackOf([
         Material(
-          color: blue,
-          borderRadius: BorderRadius.circular(15),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 10,
-            ),
-            leading: const Icon(
-              Icons.calendar_month_outlined,
-              color: gold,
-              size: 32,
-            ),
-            title: Text(
-              tr('Tomorrow’s Schedule', 'جدول الغد'),
-              style: Ui.title.copyWith(color: Colors.white),
-            ),
-            subtitle: AnimatedSwitcher(
-              duration: Ui.shift,
-              child: Align(
-                key: ValueKey(state['tomorrow']),
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  date(state['tomorrow']),
-                  style: const TextStyle(color: Colors.white),
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(17),
+          child: Ink(
+            decoration: const BoxDecoration(gradient: Ui.banner),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 10,
+              ),
+              leading: const Icon(
+                Icons.calendar_month_outlined,
+                color: gold,
+                size: 32,
+              ),
+              title: Text(
+                tr('Tomorrow’s Schedule', 'جدول الغد'),
+                style: Ui.title.copyWith(color: Colors.white),
+              ),
+              subtitle: AnimatedSwitcher(
+                duration: Ui.shift,
+                child: Align(
+                  key: ValueKey(state['tomorrow']),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    date(state['tomorrow']),
+                    style: const TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
+              trailing: Icon(
+                expanded ? Icons.expand_less : Icons.expand_more,
+                color: Colors.white,
+              ),
+              onTap: () => update(() => expanded = !expanded),
             ),
-            trailing: Icon(
-              expanded ? Icons.expand_less : Icons.expand_more,
-              color: Colors.white,
-            ),
-            onTap: () => update(() => expanded = !expanded),
           ),
         ),
         AnimatedSize(
@@ -838,7 +852,10 @@ extension Overview on SchoolState {
         child: ListTile(
           leading: const Glyph(Icons.forum_outlined, 0),
           title: Text(
-            tr('$unread unread messages', 'رسائل غير مقروءة · $unread'),
+            tr(
+              unread == 1 ? '1 unread message' : '$unread unread messages',
+              'رسائل غير مقروءة · $unread',
+            ),
           ),
           onTap: () => go(messageKey),
         ),

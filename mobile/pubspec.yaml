@@ -27,12 +27,18 @@ flutter:
   assets:
     - assets/
 
-    - fonts/inter-LICENSE.txt
-    - fonts/notosansarabic-LICENSE.txt
+    - fonts/nunito-OFL.txt
+    - fonts/tajawal-OFL.txt
   fonts:
-    - family: Inter
+    - family: Nunito
       fonts:
-        - asset: fonts/inter.ttf
-    - family: NotoArabic
+        - asset: fonts/Nunito.ttf
+    - family: Tajawal
       fonts:
-        - asset: fonts/notosansarabic.ttf
+        - asset: fonts/Tajawal-Regular.ttf
+        - asset: fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: fonts/Tajawal-Bold.ttf
+          weight: 700
+        - asset: fonts/Tajawal-ExtraBold.ttf
+          weight: 800

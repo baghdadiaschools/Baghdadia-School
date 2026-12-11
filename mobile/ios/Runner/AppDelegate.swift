@@ -8,8 +8,9 @@ import AVFoundation
   private var current: AVAudioPlayer?
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let channel = FlutterMethodChannel(name: "school/sound", binaryMessenger: engineBridge.applicationRegistrar.messenger())
     let session = AVAudioSession.sharedInstance()
-    guard (try? session.setCategory(.ambient, mode: .default)) != nil else { return }
+    let soundReady = (try? session.setCategory(.ambient, mode: .default)) != nil
     for id in ["tap","feature","open","close","scan","login","success","sent","receive","error"] {
       let key = FlutterDartProject.lookupKey(forAsset: "assets/\(id).wav")
       if let path = Bundle.main.path(forResource: key, ofType: nil),
@@ -18,10 +19,13 @@ import AVFoundation
         players[id] = audio
       }
     }
-    let channel = FlutterMethodChannel(name: "school/sound", binaryMessenger: engineBridge.applicationRegistrar.messenger())
     channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "reduceTransparency" {
+        result(UIAccessibility.isReduceTransparencyEnabled)
+        return
+      }
       defer { result(nil) }
-      guard let self, UIApplication.shared.applicationState == .active,
+      guard soundReady, let self, UIApplication.shared.applicationState == .active,
             !session.isOtherAudioPlaying, !session.secondaryAudioShouldBeSilencedHint,
             let args = call.arguments as? [String: Any], let id = args["id"] as? String,
             let audio = self.players[id], (try? session.setCategory(.ambient)) != nil else { return }

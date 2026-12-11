@@ -55,21 +55,6 @@ extension Workspace on SchoolState {
       ),
     ),
   );
-  Widget settingsPill() => Builder(
-    builder: (ctx) => FilledButton.icon(
-      onPressed: busy ? null : settings,
-      style: FilledButton.styleFrom(
-        shape: const StadiumBorder(),
-        minimumSize: const Size(142, 44),
-        backgroundColor: page == 'settings'
-            ? gold
-            : ctx.colors.secondaryContainer,
-        foregroundColor: page == 'settings' ? navy : ctx.colors.primary,
-      ),
-      icon: const Icon(Icons.settings_outlined, size: 20),
-      label: Text(label('settings')),
-    ),
-  );
   Future<void> refreshPage() => run(() async {
     await sync();
     if (page == 'thread') await loadChat();
@@ -258,7 +243,7 @@ extension Workspace on SchoolState {
                           style: ctx.meta.copyWith(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            letterSpacing: ar ? 0 : 1.15,
+                            letterSpacing: ar ? 0 : .65,
                           ),
                         ),
                       ),
@@ -478,6 +463,15 @@ extension Workspace on SchoolState {
     final home = page == 'home',
         form = ['grade', 'account', 'post', 'monthly'].contains(page);
     final compact = MediaQuery.sizeOf(ctx).width < 620;
+    final gutter = compact
+        ? 16.0
+        : desktop
+        ? 32.0
+        : 24.0;
+    final bottom = MediaQuery.paddingOf(ctx).bottom;
+    final clearance = badgeExtent(ctx) + bottom + 26;
+    final reserve =
+        page == 'thread' || MediaQuery.viewInsetsOf(ctx).bottom > 0 || form;
     final content = KeyedSubtree(
       key: ValueKey(page),
       child: page == 'thread'
@@ -495,14 +489,15 @@ extension Workspace on SchoolState {
                         : 1200,
                   ),
                   child: ListView(
-                    key: ValueKey('list-$page'),
+                    key: home
+                        ? PageStorageKey("home-${me['id']}")
+                        : ValueKey('list-$page'),
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.all(
-                      compact
-                          ? 16
-                          : desktop
-                          ? 32
-                          : 24,
+                    padding: EdgeInsets.fromLTRB(
+                      gutter,
+                      gutter,
+                      gutter,
+                      reserve ? gutter : clearance + 10,
                     ),
                     children: [
                       if (form)
@@ -581,46 +576,74 @@ extension Workspace on SchoolState {
         ),
         body: SafeArea(
           bottom: false,
-          child: Column(
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              IgnorePointer(ignoring: busy, child: toolbar(ctx, desktop)),
-              SizedBox(
-                height: 2,
-                child: busy ? const LinearProgressIndicator() : null,
-              ),
-              Expanded(
-                child: IgnorePointer(
-                  ignoring: busy,
-                  child: AnimatedSwitcher(
-                    duration: reduced ? 60.ms : Ui.page,
-                    reverseDuration: reduced ? Duration.zero : 150.ms,
-                    transitionBuilder: (child, a) => FadeTransition(
-                      opacity: a,
-                      child: reduced
-                          ? child
-                          : SlideTransition(
-                              position:
-                                  Tween(
-                                    begin: const Offset(0, .065),
-                                    end: Offset.zero,
-                                  ).animate(
-                                    CurvedAnimation(
-                                      parent: a,
-                                      curve: Curves.easeOutBack,
-                                    ),
-                                  ),
-                              child: child,
-                            ),
+              ScrollHeader(
+                page: page,
+                reduced: reduced,
+                header: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IgnorePointer(ignoring: busy, child: toolbar(ctx, desktop)),
+                    SizedBox(
+                      height: 2,
+                      child: busy ? const LinearProgressIndicator() : null,
                     ),
-                    child: content,
+                  ],
+                ),
+                content: Padding(
+                  padding: EdgeInsets.only(bottom: reserve ? clearance : 0),
+                  child: IgnorePointer(
+                    ignoring: busy,
+                    child: AnimatedSwitcher(
+                      duration: reduced ? 60.ms : 410.ms,
+                      reverseDuration: reduced ? Duration.zero : 150.ms,
+                      transitionBuilder: (child, a) => FadeTransition(
+                        opacity: a,
+                        child: reduced
+                            ? child
+                            : SlideTransition(
+                                position:
+                                    Tween(
+                                      begin: Offset(
+                                        0,
+                                        child.key == const ValueKey('settings')
+                                            ? .14
+                                            : .055,
+                                      ),
+                                      end: Offset.zero,
+                                    ).animate(
+                                      CurvedAnimation(
+                                        parent: a,
+                                        curve: Curves.easeOutBack,
+                                        reverseCurve: Curves.easeIn,
+                                      ),
+                                    ),
+                                child: child,
+                              ),
+                      ),
+                      child: content,
+                    ),
                   ),
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: enter(settingsPill(), 0),
+              PositionedDirectional(
+                start: 0,
+                end: 0,
+                bottom: bottom + 12,
+                child: Center(
+                  child: enter(
+                    GlassSettings(
+                      key: const ValueKey('glass-settings'),
+                      text: label('settings'),
+                      onTap: busy ? null : settings,
+                      selected: page == 'settings',
+                      reduced: reduced,
+                      solid: solidGlass,
+                    ),
+                    0,
+                  ),
                 ),
               ),
             ],

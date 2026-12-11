@@ -182,9 +182,13 @@ class VisualApi extends TestApi {
 }
 
 Future<void> fonts() async {
+  final arabic = FontLoader('Tajawal');
+  for (final weight in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
+    arabic.addFont(rootBundle.load('fonts/Tajawal-$weight.ttf'));
+  }
+  await arabic.load();
   for (final font in {
-    'Inter': 'inter.ttf',
-    'NotoArabic': 'notosansarabic.ttf',
+    'Nunito': 'Nunito.ttf',
     'MaterialIcons': 'MaterialIcons-Regular.otf',
   }.entries) {
     await (FontLoader(
@@ -308,6 +312,20 @@ void main() {
                     theme == 'dark')) {
               await capture('$role-$width-$lang-$theme');
             }
+            if (role == 'teacher' &&
+                width == 390 &&
+                theme == 'light' &&
+                lang == 'en') {
+              await capture('teacher-mobile');
+              final list = Scrollable.of(
+                t.element(find.byKey(const ValueKey('square-assign'))),
+              ).position;
+              list.jumpTo(list.maxScrollExtent);
+              await t.pumpAndSettle();
+              await capture('teacher-scrolled');
+              list.jumpTo(0);
+              await t.pumpAndSettle();
+            }
             expect(find.byType(Drawer), findsNothing);
             await t.tap(find.byIcon(Icons.menu_rounded));
             await t.pumpAndSettle();
@@ -429,6 +447,95 @@ void main() {
       }
     }
   }
+  testWidgets('Full motion, press, scroll reveal and glass clearance', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    t.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(t.view.reset);
+    final api = VisualApi('teacher')
+      ..preferences = {'lang': 'en', 'theme': 'light', 'motion': 'full'};
+    await t.pumpWidget(School(api: api));
+    await t.pump();
+    await t.pump();
+    final s = t.state<SchoolState>(find.byType(School));
+    final card = find.byKey(const ValueKey('square-assign'));
+    Finder reveal(String key) => find.byKey(ValueKey(key));
+    double opacity(String key) => t
+        .widget<Opacity>(
+          find
+              .descendant(of: reveal(key), matching: find.byType(Opacity))
+              .first,
+        )
+        .opacity;
+    await t.pump(const Duration(milliseconds: 65));
+    await t.pump(const Duration(milliseconds: 75));
+    expect(opacity('reveal-assign'), inExclusiveRange(0, 1));
+    expect(opacity('reveal-assign'), greaterThan(opacity('reveal-attendance')));
+    await t.pumpAndSettle();
+    expect(opacity('reveal-assign'), 1);
+    expect(opacity('recent'), 0);
+    final badge = find.byType(GlassSettings);
+    final rect = t.getRect(badge);
+    expect(rect.width, inInclusiveRange(140, 170));
+    expect(rect.height, inInclusiveRange(48, 56));
+    expect(rect.bottom, lessThanOrEqualTo(844 - 24));
+    expect(
+      find.descendant(of: badge, matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    final press = find
+        .descendant(of: card, matching: find.byType(AnimatedScale))
+        .first;
+    final gesture = await t.startGesture(t.getCenter(card));
+    await t.pump(const Duration(milliseconds: 135));
+    await t.pump(const Duration(milliseconds: 130));
+    expect(t.widget<AnimatedScale>(press).scale, .96);
+    expect(
+      t
+          .widget<AnimatedRotation>(
+            find
+                .descendant(of: card, matching: find.byType(AnimatedRotation))
+                .first,
+          )
+          .turns,
+      lessThan(0),
+    );
+    await gesture.cancel();
+    await t.pumpAndSettle();
+    expect(t.widget<AnimatedScale>(press).scale, 1);
+    final scroll = Scrollable.of(t.element(card)).position;
+    expect(scroll.maxScrollExtent, greaterThan(50));
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 52));
+    await t.pump(const Duration(milliseconds: 82));
+    expect(opacity('recent'), inExclusiveRange(0, 1));
+    await t.pumpAndSettle();
+    expect(t.getRect(badge), rect);
+    expect(t.getBottomLeft(reveal('recent')).dy, lessThan(rect.top));
+    scroll.jumpTo(0);
+    await t.pumpAndSettle();
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await t.pump();
+    expect(opacity('recent'), 1);
+    await t.tap(badge);
+    await t.pumpAndSettle();
+    expect(s.page, 'settings');
+    await t.tap(badge);
+    await t.pumpAndSettle();
+    expect(s.page, 'home');
+    expect(Scrollable.of(t.element(card)).position.pixels, greaterThan(0));
+    expect(opacity('recent'), 1);
+    s.update(() => s.solidGlass = true);
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(of: badge, matching: find.byType(BackdropFilter)),
+      findsNothing,
+    );
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('Phone large text with software keyboard and focused composer', (
     t,
   ) async {

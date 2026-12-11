@@ -1,10 +1,34 @@
 part of 'main.dart';
 
 abstract final class Ui {
-  static const gap = 16.0, corner = 18.0, pad = 24.0;
+  static const gap = 16.0, corner = 22.0, pad = 24.0;
   static const fast = Duration(milliseconds: 130),
       shift = Duration(milliseconds: 220),
       page = Duration(milliseconds: 360);
+  static const playful = Color(0xff4678f5),
+      powder = Color(0xffeaf2ff),
+      butter = Color(0xfffff3b0);
+  static const tileColors = [
+    powder,
+    Color(0xfffff7cf),
+    Color(0xfff1edff),
+    Color(0xffe3f2ff),
+    Color(0xfffff5cd),
+    Color(0xffe0f8f3),
+  ];
+  static const nightTiles = [
+    Color(0xff1e365f),
+    Color(0xff39374a),
+    Color(0xff302d52),
+    Color(0xff193653),
+    Color(0xff3b3541),
+    Color(0xff173d48),
+  ];
+  static const banner = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [blue, Color(0xff265bcd), playful],
+  );
   static const tones = [
     Color(0xff2457c5),
     Color(0xff10776c),
@@ -14,9 +38,9 @@ abstract final class Ui {
     Color(0xff246990),
   ];
   static const pastels = [
-    Color(0xffe8efff),
+    powder,
     Color(0xffdef6ee),
-    Color(0xffffefd6),
+    butter,
     Color(0xffefe9ff),
     Color(0xffffe5ee),
     Color(0xffdff2ff),
@@ -30,21 +54,21 @@ abstract final class Ui {
     Color(0xff97d5fa),
   ];
   static const title = TextStyle(
-    fontSize: 19,
+    fontSize: 20,
     height: 1.45,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w800,
   );
   static const strong = TextStyle(
-    fontFamily: 'Inter',
-    fontFamilyFallback: ['NotoArabic'],
+    fontFamily: 'Nunito',
+    fontFamilyFallback: ['Tajawal'],
     fontSize: 15,
     height: 1.5,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
   );
   static const heading = TextStyle(
     fontSize: 24,
     height: 1.4,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w800,
   );
 }
 
@@ -61,10 +85,10 @@ extension Palette on BuildContext {
 
 ThemeData design(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final text = dark ? const Color(0xfff3f6ff) : const Color(0xff15213a);
-  final sub = dark ? const Color(0xffb3c1db) : const Color(0xff56657e);
-  final border = dark ? const Color(0xff2c3b57) : const Color(0xffdfe6f0);
-  final surface = dark ? const Color(0xff162239) : Colors.white;
+  final text = dark ? const Color(0xfff3f6ff) : const Color(0xff192747);
+  final sub = dark ? const Color(0xffb3c1db) : const Color(0xff526483);
+  final border = dark ? const Color(0xff2c3b57) : const Color(0xffdce6f8);
+  final surface = dark ? const Color(0xff192843) : Colors.white;
   final primary = dark ? const Color(0xffa5c2ff) : blue;
   final scheme = ColorScheme.fromSeed(seedColor: blue, brightness: brightness)
       .copyWith(
@@ -91,8 +115,8 @@ ThemeData design(Brightness brightness) {
   );
   return ThemeData(
     colorScheme: scheme,
-    fontFamily: 'Inter',
-    fontFamilyFallback: const ['NotoArabic'],
+    fontFamily: 'Nunito',
+    fontFamilyFallback: const ['Tajawal'],
     scaffoldBackgroundColor: dark ? navy : snow,
     visualDensity: VisualDensity.standard,
     focusColor: primary.withValues(alpha: .2),
@@ -102,7 +126,7 @@ ThemeData design(Brightness brightness) {
       bodyLarge: TextStyle(color: text, fontSize: 15, height: 1.55),
       titleLarge: Ui.title.copyWith(color: text),
       titleMedium: Ui.strong.copyWith(color: text),
-      labelLarge: const TextStyle(fontWeight: FontWeight.w600, height: 1.5),
+      labelLarge: const TextStyle(fontWeight: FontWeight.w700, height: 1.5),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
@@ -112,8 +136,8 @@ ThemeData design(Brightness brightness) {
     listTileTheme: ListTileThemeData(
       titleTextStyle: Ui.strong.copyWith(color: text),
       subtitleTextStyle: TextStyle(
-        fontFamily: 'Inter',
-        fontFamilyFallback: const ['NotoArabic'],
+        fontFamily: 'Nunito',
+        fontFamilyFallback: const ['Tajawal'],
         color: sub,
         height: 1.55,
         fontSize: 13,
@@ -148,8 +172,8 @@ ThemeData design(Brightness brightness) {
       hintStyle: TextStyle(color: sub),
       labelStyle: TextStyle(
         color: sub,
-        fontFamily: 'Inter',
-        fontFamilyFallback: const ['NotoArabic'],
+        fontFamily: 'Nunito',
+        fontFamilyFallback: const ['Tajawal'],
       ),
       floatingLabelBehavior: FloatingLabelBehavior.always,
     ),
@@ -159,9 +183,9 @@ ThemeData design(Brightness brightness) {
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         textStyle: const TextStyle(
-          fontFamily: 'Inter',
-          fontFamilyFallback: ['NotoArabic'],
-          fontWeight: FontWeight.w600,
+          fontFamily: 'Nunito',
+          fontFamilyFallback: ['Tajawal'],
+          fontWeight: FontWeight.w700,
           fontSize: 15,
           height: 1.55,
         ),
@@ -203,9 +227,9 @@ class Panel extends StatelessWidget {
           ? null
           : const [
               BoxShadow(
-                offset: Offset(0, 3),
-                blurRadius: 9,
-                color: Color(0x050b2457),
+                offset: Offset(0, 5),
+                blurRadius: 16,
+                color: Color(0x0b21478f),
               ),
             ],
     ),
@@ -246,7 +270,7 @@ class Tag extends StatelessWidget {
         value,
         style: context.meta.copyWith(
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           color: context.tone(tone),
         ),
       ),
@@ -258,11 +282,13 @@ class Press extends StatefulWidget {
   final VoidCallback onTap;
   final Widget child;
   final bool reduced;
+  final int? tile;
   const Press({
     super.key,
     required this.child,
     required this.onTap,
     required this.reduced,
+    this.tile,
   });
   @override
   State<Press> createState() => _PressState();
@@ -273,8 +299,12 @@ class _PressState extends State<Press> {
   @override
   Widget build(BuildContext context) {
     final active = hover || focused;
+    final tile = widget.tile;
+    final wash = tile == null
+        ? context.colors.surface
+        : (context.dark ? Ui.nightTiles : Ui.tileColors)[tile];
     return AnimatedScale(
-      scale: down && !widget.reduced ? .965 : 1,
+      scale: down && !widget.reduced ? .96 : 1,
       duration: widget.reduced
           ? Duration.zero
           : down
@@ -285,23 +315,46 @@ class _PressState extends State<Press> {
         duration: widget.reduced ? Duration.zero : Ui.shift,
         transform: Matrix4.translationValues(
           0,
-          active && !widget.reduced ? -3 : 0,
+          active && !widget.reduced && !down ? -4 : 0,
           0,
         ),
         decoration: BoxDecoration(
-          color: context.colors.surface,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(
+                wash,
+                context.colors.surface,
+                context.dark ? .45 : .52,
+              )!,
+              wash,
+            ],
+          ),
           borderRadius: BorderRadius.circular(Ui.corner),
           border: Border.all(
             color: active
                 ? context.colors.primary
-                : context.colors.outlineVariant,
-            width: focused ? 2 : 1,
+                : tile == null
+                ? context.colors.outlineVariant
+                : Color.lerp(
+                    wash,
+                    context.tone(tile == 1 || tile == 4 ? 2 : 0),
+                    context.dark ? .12 : .14,
+                  )!,
+            width: 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: blue.withValues(alpha: active ? .11 : .025),
-              offset: const Offset(0, 4),
-              blurRadius: active ? 16 : 8,
+              color: (context.dark ? Colors.black : blue).withValues(
+                alpha: context.dark
+                    ? .17
+                    : active
+                    ? .13
+                    : .065,
+              ),
+              offset: Offset(0, active ? 10 : 5),
+              blurRadius: active ? 24 : 15,
             ),
           ],
         ),
@@ -313,7 +366,12 @@ class _PressState extends State<Press> {
             onFocusChange: (v) => setState(() => focused = v),
             onHighlightChanged: (v) => setState(() => down = v),
             onTap: widget.onTap,
-            child: widget.child,
+            child: _PressSignal(
+              down: down,
+              active: active,
+              reduced: widget.reduced,
+              child: widget.child,
+            ),
           ),
         ),
       ),
@@ -385,7 +443,7 @@ Widget heading(String title, {Widget? trailing}) => Wrap(
 );
 Widget brandLogo(double size) => ClipOval(
   child: ColoredBox(
-    color: blue,
+    color: logoBlue,
     child: Padding(
       padding: EdgeInsets.all(size * .06),
       child: Image.asset(
@@ -411,14 +469,15 @@ Widget avatar(String name, {double size = 40}) => Builder(
           .join(' ')
           .toUpperCase(),
       textScaler: TextScaler.noScaling,
-      style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * .36),
+      style: TextStyle(fontWeight: FontWeight.w800, fontSize: size * .36),
     ),
   ),
 );
 
 // The school courtyard is drawn at any scale, anchored to the end of the banner.
 class Campus extends CustomPainter {
-  const Campus();
+  const Campus([this.drift = 0]);
+  final double drift;
   @override
   void paint(Canvas c, Size size) {
     final scale = min(size.width / 480, size.height / 190);
@@ -479,7 +538,7 @@ class Campus extends CustomPainter {
       const Offset(38, 121),
     ]) {
       c.save();
-      c.translate(cloud.dx, cloud.dy);
+      c.translate(cloud.dx + 15 * drift, cloud.dy + 4 * drift);
       rect(0, 0, 63, 5, distant, 3);
       circle(31, 0, 12, distant);
       circle(18, 0, 7, distant);
@@ -490,7 +549,7 @@ class Campus extends CustomPainter {
       rect(80 + i * 32, 151 - ((i * 37) % 53), 30, 97, distant, 3);
     }
     for (final x in [78.0, 153.0, 192.0, 446.0]) {
-      final y = 26 + x % 41;
+      final y = 26 + x % 41 + drift * 6;
       line(x, y, x + 6, y + 4, white, 1.6);
       line(x + 6, y + 4, x + 12, y - 2, white, 1.6);
     }
@@ -568,10 +627,11 @@ class Campus extends CustomPainter {
         );
       }
     }
+    c.translate(drift * 10, -drift * 10);
     poly([90, 25, 133, 25, 111, 47, 108, 34], gold);
     poly([108, 34, 133, 25, 113, 38, 111, 47], ochre);
   }
 
   @override
-  bool shouldRepaint(Campus oldDelegate) => false;
+  bool shouldRepaint(Campus oldDelegate) => oldDelegate.drift != drift;
 }
