@@ -1,0 +1,29 @@
+name: baghdadia
+description: Al-Baghdadia Schools Group
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  http: ^1.5.0
+  video_player: ^2.10.0
+  flutter_secure_storage: ^10.0.0
+  mobile_scanner: ^7.1.0
+  file_picker: ^10.3.0
+  qr_flutter: ^4.1.0
+  csv: ^6.0.0
+  flutter_animate: ^4.5.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+

@@ -1,0 +1,295 @@
+import EmbeddedPostgres from "embedded-postgres";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import QR from "qrcode";
+import jsQR from "jsqr";
+import { PNG } from "pngjs";
+import { execFileSync, spawn } from "node:child_process";
+import { rmSync } from "node:fs";
+const ctl = (...args) =>
+  execFileSync(
+    "node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe",
+    ["-D", ".pgtest" + process.pid, ...args],
+    { stdio: "ignore" },
+  );
+const windows = process.platform === "win32";
+const secret = () => randomBytes(32).toString("hex");
+const password = secret(),
+  port = 25336;
+const pg = new EmbeddedPostgres({
+  databaseDir: ".pgtest" + process.pid,
+  port,
+  password,
+  user: "postgres",
+  persistent: false,
+  postgresFlags: ["-h", "127.0.0.1"],
+  initdbFlags: ["--encoding=UTF8"],
+  onLog: () => {},
+});
+process.env.DATABASE_URL =
+  "postgres://postgres:" + password + "@127.0.0.1:" + port + "/postgres";
+process.env.PEPPER = secret();
+const { app, pool, migrate, bootstrap, template } = await import("./main.mjs");
+await pg.initialise();
+if (windows)
+  ctl(
+    "start",
+    "-l",
+    ".pgtest" + process.pid + "/db.log",
+    "-o",
+    "-p " + port + " -h 127.0.0.1",
+  );
+else await pg.start();
+const server = app.listen(0, "127.0.0.1");
+try {
+  await migrate();
+  await migrate();
+  function client() {
+    const device = secret();
+    let session = "";
+    const call = async (action, body = {}, error) => {
+      const r = await fetch(
+        "http://127.0.0.1:" + server.address().port + "/api/" + action,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "X-Device": device,
+            Authorization: session,
+          },
+          body: JSON.stringify(body),
+        },
+      );
+      const out = await r.json();
+      assert.equal(out.error, error, action + " returned " + out.error);
+      if (out.session) session = out.session;
+      return out;
+    };
+    return call;
+  }
+  const a = client(),
+    t = client(),
+    s = client(),
+    s2 = client(),
+    x = client();
+  await a("login", { code: await bootstrap("Principal", "001") });
+  await a("disable", { id: 1 }, "last");
+  const add = async (kind, name, props = {}) =>
+    (await a("catalog", { kind, name, ...props })).id;
+  const year_id = await add("years", "2026"),
+    class_id = await add("classes", "Six"),
+    subject_id = await add("subjects", "Math"),
+    term_id = await add("terms", "Term", { year_id }),
+    section_id = await add("sections", "A", { class_id, year_id }),
+    other = await add("sections", "B", { class_id, year_id });
+  const account = (name, school_id, role, section_id) =>
+    a("account", { name, school_id, role, section_id });
+  const tom = await account("Tom", "002", "teacher"),
+    kid = await account("Sara", "003", "student", section_id),
+    outsider = await account("John", "004", "student", other);
+  await add("assignments", "", { teacher_id: tom.id, section_id, subject_id });
+  await t("login", { code: tom.code });
+  await x("login", { code: outsider.code });
+  const png = PNG.sync.read(await QR.toBuffer(kid.code, { scale: 8 }));
+  const scan = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+  await s("login", { code: scan.data });
+  await s("logout");
+  await s2("login", { code: kid.code }, "device");
+  await s("login", { code: kid.code });
+  await a("reset", { id: kid.id });
+  await s("state", {}, "session");
+  await s2("login", { code: kid.code });
+  console.log(
+    "PASS accounts, QR roundtrip, logout, device binding, reset and revocation",
+  );
+  const { tomorrow: day } = await s2("state");
+  await a("catalog", { kind: "calendar", day, school: true, name: "Open" });
+  const schedule = {
+    section_id,
+    class_id,
+    year_id,
+    month: day.slice(0, 7),
+    csv: template + "\n" + day + ",1,Math,002,09:00,10:00",
+  };
+  assert.deepEqual((await a("preview", schedule)).errors, []);
+  await a(
+    "publish",
+    { ...schedule, csv: schedule.csv + "\n" + day + ",8,Math,,," },
+    "csv",
+  );
+  await a("publish", schedule);
+  const lessons = (await s2("state")).lessons;
+  assert.equal(lessons.length, 7);
+  assert.equal(lessons[0].teacher, "Tom");
+  assert.equal(lessons[1].subject_id, null);
+  assert.equal((await x("state")).lessons.length, 0);
+  await a("catalog", { kind: "calendar", day, school: false, name: "عطلة" });
+  assert.equal((await s2("state")).calendar.school, false);
+  await a("catalog", { kind: "calendar", day, school: true, name: "Open" });
+  assert.equal(
+    (await a("monthly", { id: (await a("state")).schedules[0].id })).rows
+      .length,
+    1,
+  );
+  console.log(
+    "PASS timetable preview, validation, 7 slots and section isolation",
+  );
+  const post = {
+    title: "Title",
+    body: "Text",
+    files: [
+      {
+        name: "test.png",
+        data: (await QR.toBuffer("file")).toString("base64"),
+      },
+    ],
+  };
+  const homework = {
+    ...post,
+    audience: "homework",
+    section_id,
+    subject_id,
+    due: day,
+  };
+  await t("post", { ...homework, section_id: other }, "forbidden");
+  await t(
+    "post",
+    { ...homework, files: [{ name: "x.png", data: "YQ==" }] },
+    "file",
+  );
+  await t("post", homework);
+  const hw = (await s2("state")).posts[0];
+  assert.equal((await x("state")).posts.length, 0);
+  await s2("read", { id: hw.id, done: true });
+  assert.ok((await s2("state")).posts[0].done);
+  await s2("file", { id: hw.files[0].id });
+  await x("file", { id: hw.files[0].id }, "forbidden");
+  const grade = {
+    term_id,
+    student_id: kid.id,
+    section_id,
+    subject_id,
+    name: "Quiz",
+    day,
+    score: 9,
+    maximum: 10,
+  };
+  await t("grade", { ...grade, score: 11 }, "score");
+  await t("grade", grade);
+  const g = (await s2("state")).grades[0];
+  assert.equal(+g.score, 9);
+  await t("grade", { ...grade, id: g.id, score: 10 });
+  assert.equal((await x("state")).grades.length, 0);
+  assert.equal(+(await t("state")).grades[0].score, 10);
+  await s2("grade", grade, "forbidden");
+  await t("grade", { ...grade, student_id: outsider.id }, "forbidden");
+  await s2("account", {}, "forbidden");
+  console.log(
+    "PASS homework, receipts, file permissions, grades and direct authorization",
+  );
+  for (const [sender, id] of [
+    [t, tom.id],
+    [a, 1],
+  ]) {
+    await sender("send", { peer: kid.id, body: "Hello" });
+    assert.equal((await s2("pulse")).counts[0].n, 1);
+    assert.equal((await s2("thread", { peer: id })).messages[0].body, "Hello");
+    await s2("send", { peer: id, body: "Reply" });
+    assert.equal(
+      (await sender("thread", { peer: kid.id })).messages[1].body,
+      "Reply",
+    );
+    await x("thread", { peer: id }, "forbidden");
+  }
+  await a("post", { ...post, audience: "teachers" });
+  const priv = (await t("state")).posts[0];
+  await s2("read", { id: priv.id }, "forbidden");
+  await s2("file", { id: priv.files[0].id }, "forbidden");
+  await t("post", { ...post, audience: "teachers" }, "forbidden");
+  await t("post", { ...post, audience: "all" });
+  assert.deepEqual(
+    (await s2("state")).posts.map((p) => p.audience),
+    ["all", "homework"],
+  );
+  console.log(
+    "PASS private conversations, unread and school vs teacher audiences",
+  );
+  const mark = { student_id: kid.id, section_id, day, status: "absent" };
+  await t("attendance", mark);
+  await a("attendance", { ...mark, status: "late" });
+  await t("attendance", { ...mark, section_id: other }, "forbidden");
+  const history = {
+    from: day,
+    to: day,
+    section_id,
+    status: "late",
+    student_id: kid.id,
+  };
+  const records = (await a("history", history)).records;
+  assert.equal(records.length, 1);
+  assert.equal(records[0].editor_name, "Principal");
+  assert.equal(
+    (
+      await pool.query(
+        "select from audit where action in ('grade','attendance')",
+      )
+    ).rowCount,
+    4,
+  );
+  await s2("prefs", { prefs: { lang: "en", theme: "dark", sound: true } });
+  assert.equal((await s2("state")).me.prefs.theme, "dark");
+  if (process.argv.includes("--flutter")) {
+    const second = await account("Manager", "009", "admin");
+    const child = spawn(
+      windows ? "cmd.exe" : "flutter",
+      [
+        ...(windows ? ["/d", "/c", "flutter.bat"] : []),
+        "test",
+        "--no-pub",
+        "--dart-define=API_URL=http://127.0.0.1:" + server.address().port,
+        "test_live/client.dart",
+      ],
+      {
+        cwd: "../mobile",
+        windowsHide: true,
+        stdio: "inherit",
+        env: { ...process.env, SCHOOL_TEST_CODE: second.code },
+      },
+    );
+    await new Promise((resolve, reject) => {
+      child.on("error", reject);
+      child.on("exit", (code) =>
+        code ? reject(Error("Flutter failed")) : resolve(),
+      );
+    });
+  }
+  await a("disable", { id: kid.id });
+  await s2("state", {}, "session");
+  await a("activate", { id: kid.id });
+  await s2("login", { code: kid.code });
+  await a("delete", { id: kid.id, confirm: true });
+  await s2("state", {}, "session");
+  await s2("login", { code: kid.code }, "credentials");
+  await a("withdraw", { id: priv.id });
+  await t("file", { id: priv.files[0].id }, "forbidden");
+  await a("reissue", { id: tom.id, code: "weak" }, "weak");
+  const changed = await a("reissue", { id: tom.id });
+  await t("state", {}, "session");
+  await t("login", { code: tom.code }, "credentials");
+  await t("login", { code: changed.code });
+  assert.equal((await a("history", history)).records.length, 1);
+  await pool.query("update attempts set n=25");
+  await t("login", { code: changed.code }, "limit");
+  console.log("PASS moderation, replacement, rate limits, record retention");
+  console.log(
+    "PASS attendance corrections, filters, audit, preferences, disable, activate, delete",
+  );
+} finally {
+  server.close();
+  await pool.end();
+  if (windows) {
+    ctl("stop");
+    rmSync(".pgtest" + process.pid, { recursive: true });
+  } else await pg.stop();
+}
+

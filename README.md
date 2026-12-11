@@ -1,0 +1,103 @@
+# Al-Baghdadia Schools Group · مجموعة مدارس البغدادية
+
+Flutter for Android and iOS with tablet layouts. The Node API stores school records, sessions, audit history and private files in PostgreSQL. Only administrators create accounts. The AI card is disabled.
+
+[Administrator guide](ADMIN.md) · [Verification](VERIFICATION.md) · [Branding and audio](mobile/README.md) · [Migration](server/001.sql) · [Environment](server/.env.example)
+
+## Local development on Windows
+
+Tested tooling includes Node 24.21, Flutter 3.50.3, Dart 3.14.3 and PostgreSQL 18.1. This machine has Flutter under the user's home directory. On another machine install Flutter and add its bin folder to PATH. Start in the project root.
+
+```powershell
+$env:Path="$HOME\baghdadia-sdk\flutter\bin;$env:Path"
+Set-Location mobile
+flutter.bat pub get
+flutter.bat doctor -v
+Set-Location ../server
+npm.cmd ci
+npm.cmd run local
+```
+
+Use a private interactive terminal with recording disabled. On a clean checkout the helper creates an ignored server/.env with random secrets, starts a persistent local PostgreSQL cluster in server/.pg-local on loopback port 25439 and migrates it. The API listens on 127.0.0.1 port 4100. When there are no accounts, enter the first administrator's name and school ID. Record the code securely at its only display. Stop with Ctrl+C. Preserve the .env and database together. Never distribute them.
+
+For optional sample catalogs, run `node local.mjs --check` in server while the local API is stopped. This migrates and seeds a sample year, term, class, sections and subjects, then stops. This workspace has run that check. No accounts are seeded. The helper is only for development.
+
+## Launch the app
+
+Install Android Studio with the Android SDK, platform tools, command-line tools, emulator and compatible JDK. Review SDK terms with `flutter doctor --android-licenses`. Start an emulator in Device Manager. From a second PowerShell window at the project root run the following.
+
+```powershell
+$env:Path="$HOME\baghdadia-sdk\flutter\bin;$env:Path"
+Set-Location mobile
+flutter.bat devices
+flutter.bat run --dart-define=API_URL=http://10.0.2.2:4100
+```
+
+For Android USB debugging use `adb reverse tcp:4100 tcp:4100` and `flutter run --dart-define=API_URL=http://127.0.0.1:4100`. Use HTTP only for isolated Android debug tests with development data. Other devices should use a trusted HTTPS endpoint with no trailing slash.
+
+On macOS install Flutter, Xcode with iOS support and CocoaPods. In mobile run `flutter pub get`. Open ios/Runner.xcworkspace. Set the Runner team and unique bundle ID, confirm Keychain access and select the device. Run `flutter run -d DEVICE_ID --dart-define=API_URL=https://school-api.example.org` using your device ID and real HTTPS host. The project targets iOS 15 or higher. Test QR scanning on physical hardware.
+
+## Independent PostgreSQL installation
+
+Use a fresh deployment folder with a dedicated UTF-8 database and an unprivileged OS account. For a local PostgreSQL cluster the database operator can run `createuser --pwprompt baghdadia` then `createdb --owner=baghdadia --encoding=UTF8 baghdadia`.
+
+```sh
+cd server
+npm ci --omit=dev
+cp .env.example .env
+chmod 600 .env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Privately put that random value in PEPPER. Set NODE_ENV=production and DATABASE_URL to your PostgreSQL URI, for example `postgresql://baghdadia:URL_ENCODED_PASSWORD@127.0.0.1:5432/baghdadia`. Configure verified TLS to a remote database. Back up the pepper securely. Changing it breaks existing credential lookups, device proofs and sessions. SCHOOL_TZ defaults to Asia/Baghdad.
+
+With the service stopped, run migration and bootstrap once from a private interactive terminal. Substitute the real administrator name and text ID.
+
+```sh
+node --env-file=.env main.mjs migrate
+node --env-file=.env main.mjs bootstrap "Administrator Name" "00001"
+npm start
+```
+
+Bootstrap requires an empty accounts table and interactive output. Store the displayed code immediately and enroll a second trusted administrator for recovery. For a separate development database with NODE_ENV=development, `node --env-file=.env main.mjs seed` runs dev.sql. Production startup never seeds.
+
+Keep HOST=127.0.0.1 and supervise the service. Publish only through a TLS reverse proxy. Set TRUST_LOCAL_PROXY=1 only behind a local proxy that overwrites forwarding headers. For example, with a real DNS name pointing to Caddy on the same server and ports 80 and 443 reachable, use this Caddyfile.
+
+```caddy
+school-api.example.org {
+    request_body {
+        max_size 15MB
+    }
+    reverse_proxy 127.0.0.1:4100
+}
+```
+
+Exclude headers, request bodies, SQL parameters and credential output from logs and crash reports. Restrict DB and backup access. Use encrypted storage and test restoration. The API checks the parent record's audience on each file request. Private PostgreSQL bytea storage accepts PDF, PNG and JPEG with extension and signature checks, up to three files per record and 3 MiB per file. Signature checks cannot detect malware. Evaluate file scanning before opening uploads to untrusted users.
+
+## Release builds
+
+Use school-owned app identifiers, production signing identities and a real HTTPS API URL. Both project identifiers default to iq.baghdadia.baghdadia. Release requests reject HTTP.
+
+For Android create or use an upload keystore stored outside the repository. With JDK keytool available run the following in a POSIX shell.
+
+```sh
+keytool -genkeypair -v -keystore "$HOME/baghdadia-upload.jks" -keyalg RSA -keysize 3072 -validity 10000 -alias upload
+```
+
+Create ignored mobile/android/key.properties with four lines, storeFile set to the absolute path using forward slashes, storePassword, keyAlias=upload and keyPassword, each in key=value format. Protect this file. Release signing is configured only when this file exists. From mobile run the following with your own hostname.
+
+```sh
+flutter build appbundle --release --dart-define=API_URL=https://school-api.example.org
+flutter build apk --release --dart-define=API_URL=https://school-api.example.org
+```
+
+For iOS configure provisioning and signing in Xcode on macOS. Run `flutter build ipa --release --dart-define=API_URL=https://school-api.example.org` and validate the archive in Organizer. No deployment, production signing or store submission is included.
+
+## Operational defaults
+
+- Manual and scanned codes use one login endpoint. A QR contains only the code. The database stores a keyed lookup and salted scrypt verifier. The server limits failed attempts by IP over five minutes.
+- The device creates a 256-bit secret in platform secure storage. The server serializes login on the account and checks keyed digests of both session and device proof on every authenticated call. Sessions expire after 30 days. A new login replaces the old session. Logout retains enrollment.
+- Reinstallation may lose the secret or retain it in Keychain. Compromise, rooting or cloning can expose credentials. Possession of the secret cannot prove physical hardware identity. Remote revocation cannot erase previously downloaded data.
+- Deletion is a tombstone. The account loses its credentials, devices and assignments. Identity, school ID, academic history, authorship, messages and audit links remain. IDs stay reserved. Establish an approved retention period before going live.
+- Arabic is the initial language. The app uses platform fonts, server preferences and a secure startup preference cache. Friday and Saturday default to closed. Date overrides win. Tomorrow uses school time. Chat timestamps use viewer local time.
+- The active app checks every eight seconds for messages, new publications and date changes. Pull down or tap refresh for corrections and withdrawals. Alerts are in-app only. There is no offline submission queue. Refresh after an interrupted save before resubmitting. The API currently returns full authorized lists and conversation history. Load-test with realistic school data before deployment.
