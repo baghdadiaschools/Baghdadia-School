@@ -27,3 +27,12 @@ flutter:
   assets:
     - assets/
 
+    - fonts/inter-LICENSE.txt
+    - fonts/notosansarabic-LICENSE.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/inter.ttf
+    - family: NotoArabic
+      fonts:
+        - asset: fonts/notosansarabic.ttf

@@ -18,15 +18,18 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:video_player/video_player.dart';
 part 'school.dart';
+part 'design.dart';
+part 'overview.dart';
+part 'workspace.dart';
 part 'forms.dart';
 part 'features.dart';
 
 typedef Data = Map<String, dynamic>;
 const blue = Color(0xff033599),
     gold = Color(0xfff5e413),
-    navy = Color(0xff08162f),
-    ink = Color(0xff122951),
-    snow = Color(0xfff1f5fc);
+    navy = Color(0xff0c1426),
+    ink = Color(0xff17233d),
+    snow = Color(0xfff5f7fb);
 const schoolEn = 'Al-Baghdadia Schools Group',
     schoolAr = 'مجموعة مدارس البغدادية';
 const vault = FlutterSecureStorage(
@@ -64,8 +67,9 @@ class Api {
   Future<Data> call(String action, [Data body = const {}]) async {
     if (kReleaseMode &&
         !endpoint.startsWith('https://') &&
-        !(kIsWeb && ['localhost', '127.0.0.1'].contains(Uri.base.host)))
+        !(kIsWeb && ['localhost', '127.0.0.1'].contains(Uri.base.host))) {
       throw 'https';
+    }
     final res = await http
         .post(
           Uri.parse('$endpoint/api/$action'),
@@ -90,50 +94,6 @@ class School extends StatefulWidget {
   State<School> createState() => SchoolState();
 }
 
-ThemeData design(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(seedColor: blue, brightness: brightness)
-      .copyWith(
-        primary: dark ? const Color(0xffacc7ff) : blue,
-        surface: dark ? ink : Colors.white,
-        secondary: dark ? gold : blue,
-        secondaryContainer: gold,
-        onSecondaryContainer: navy,
-      );
-  return ThemeData(
-    colorScheme: scheme,
-    scaffoldBackgroundColor: dark ? navy : snow,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: blue,
-      foregroundColor: Colors.white,
-      centerTitle: true,
-      scrolledUnderElevation: 0,
-      titleTextStyle: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-      ),
-    ),
-    cardTheme: CardThemeData(
-      color: scheme.surface,
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: scheme.surface,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 50),
-        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-      ),
-    ),
-  );
-}
-
 class SchoolState extends State<School> with WidgetsBindingObserver {
   late final Api api = widget.api ?? Api();
   final messenger = GlobalKey<ScaffoldMessengerState>(),
@@ -150,6 +110,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       reduced = false,
       expanded = true,
       polling = false;
+  int monthOffset = 0;
   Timer? timer;
   VideoPlayerController? video;
   List chat = [], records = [];
@@ -560,104 +521,16 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
                 )
               : state.isEmpty
               ? loginView(ctx)
-              : shell(ctx),
+              : LayoutBuilder(
+                  builder: (c, b) => MediaQuery(
+                    data: MediaQuery.of(c).copyWith(size: b.biggest),
+                    child: Builder(builder: shell),
+                  ),
+                ),
         ),
       ),
     );
   }
-
-  Widget loginView(BuildContext ctx) => Scaffold(
-    key: const ValueKey('login'),
-    backgroundColor: blue,
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: Column(
-              children: [
-                Image.asset('assets/logo.png', width: 174),
-                Text(
-                  school,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (offline)
-                          FilledButton(
-                            onPressed: busy ? null : () => run(restore),
-                            child: Text(label('retry')),
-                          )
-                        else ...[
-                          TextField(
-                            controller: code,
-                            textDirection: TextDirection.ltr,
-                            obscureText: true,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            onSubmitted: login,
-                            decoration: InputDecoration(
-                              labelText: label('code'),
-                              prefixIcon: const Icon(Icons.key_rounded),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          FilledButton(
-                            onPressed: busy ? null : () => login(code.text),
-                            child: Text(label('login')),
-                          ),
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed: busy
-                                ? null
-                                : () async {
-                                    final scan = await Navigator.push<String>(
-                                      ctx,
-                                      MaterialPageRoute(
-                                        builder: (_) => Scanner(ar: ar),
-                                      ),
-                                    );
-                                    if (scan != null) {
-                                      fx('scan');
-                                      await login(scan);
-                                    }
-                                  },
-                            icon: const Icon(Icons.qr_code_scanner),
-                            label: Text(tr('Scan QR code', 'مسح رمز QR')),
-                          ),
-                        ],
-                        if (busy) const LinearProgressIndicator(),
-                        if (problem.isNotEmpty) Text(problem),
-                      ],
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      update(() => prefs['lang'] = ar ? 'en' : 'ar'),
-                  child: Text(
-                    ar ? 'English' : 'العربية',
-                    style: const TextStyle(color: gold),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class Scanner extends StatefulWidget {
@@ -672,24 +545,63 @@ class _ScannerState extends State<Scanner> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.ar ? 'مسح الرمز' : 'Scan code')),
-    body: MobileScanner(
-      errorBuilder: (ctx, e) => Center(
-        child: TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(
-            widget.ar
-                ? 'الكاميرا غير متاحة. اسمح باستخدامها في إعدادات الجهاز أو اضغط للإدخال اليدوي.'
-                : 'Camera unavailable. Allow camera access in settings or tap for manual entry.',
+    backgroundColor: navy,
+    body: SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              widget.ar
+                  ? 'ضع رمز الدخول في وسط الإطار'
+                  : 'Center your login QR code in the frame',
+              style: const TextStyle(color: Colors.white, fontSize: 17),
+            ),
           ),
-        ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 540),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: MobileScanner(
+                      errorBuilder: (ctx, e) => Center(
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(
+                            widget.ar
+                                ? 'الكاميرا غير متاحة. اسمح باستخدامها في إعدادات الجهاز أو اضغط للإدخال اليدوي.'
+                                : 'Camera unavailable. Allow camera access in settings or tap for manual entry.',
+                          ),
+                        ),
+                      ),
+                      onDetect: (capture) {
+                        final value = capture.barcodes.firstOrNull?.rawValue;
+                        if (!read && value != null) {
+                          read = true;
+                          Navigator.pop(context, value);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton.icon(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.keyboard),
+              label: Text(
+                widget.ar ? 'إدخال الرمز يدوياً' : 'Enter code manually',
+              ),
+            ),
+          ),
+        ],
       ),
-      onDetect: (capture) {
-        final value = capture.barcodes.firstOrNull?.rawValue;
-        if (!read && value != null) {
-          read = true;
-          Navigator.pop(context, value);
-        }
-      },
     ),
   );
 }

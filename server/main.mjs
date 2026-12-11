@@ -383,6 +383,22 @@ app.post("/api/:action", async (req, res) => {
             ...(key === "assignments" && !admin ? [uid] : []),
           );
         if (admin) {
+          // Only the active student roster contributes to today's coverage.
+          state.coverage = await one(
+            `select count(h.student_id)::int as recorded,
+                    count(*) filter (where h.student_id is null)::int as missing,
+                    count(*) filter (where h.status='absent')::int as absent
+               from accounts a left join attendance h on h.student_id=a.id and h.day=$1
+              where a.role='student' and a.active and not a.deleted`,
+            state.today,
+          );
+          state.activity = await q(
+            `select a.name, l.action, l.created from audit l
+              join accounts a on a.id=l.actor
+              where l.action in ('account','disable','activate','reset','reissue','delete',
+                'grade','attendance','catalog','remove','post','withdraw','publish')
+              order by l.id desc limit 5`,
+          );
           state.accounts = await q(
             "select id,name,role,school_id,section_id,active,enrolled from accounts left join devices on uid=id where not deleted order by name",
           );

@@ -3,6 +3,7 @@ part of 'main.dart';
 extension Features on SchoolState {
   List<Widget> body(BuildContext ctx) => switch (page) {
     'home' => dashboard(ctx),
+    'alerts' => notifications(ctx),
     'settings' => preferences(ctx),
     'accounts' => accounts(ctx),
     'account' => accountForm(ctx),
@@ -21,6 +22,7 @@ extension Features on SchoolState {
         (p) => switch (k) {
           'homework' || 'assign' => p['audience'] == 'homework',
           'office' => p['writer_role'] == 'admin',
+          'news' => p['audience'] != 'homework',
           'staff' => p['audience'] == 'teachers',
           _ => p['audience'] == 'all',
         },
@@ -28,37 +30,62 @@ extension Features on SchoolState {
       .toList();
   List<Widget> feed(BuildContext ctx) {
     final hw = page == 'assign' || page == 'homework';
+    final items = posts(page)
+        .where(
+          (p) => containsQuery([
+            p['title'],
+            p['writer'],
+            p['body'],
+            name('subjects', p['subject_id']),
+          ]),
+        )
+        .toList();
+    if (selected != null) {
+      final i = items.indexWhere((p) => p['id'] == selected);
+      if (i > 0) {
+        items.insert(0, items.removeAt(i));
+      }
+    }
     return [
-      if (!student && page != 'office')
-        action(
-          label('add'),
-          () => go(
-            'post',
-            back: page,
-            data: {
-              'audience': hw
-                  ? 'homework'
-                  : page == 'staff'
-                  ? 'teachers'
-                  : 'all',
-            },
+      flow([
+        search(),
+        if (!student && page != 'office')
+          action(
+            hw ? label('assign') : newPost,
+            () => go(
+              'post',
+              back: page,
+              data: {
+                'audience': hw
+                    ? 'homework'
+                    : page == 'staff'
+                    ? 'teachers'
+                    : 'all',
+              },
+            ),
           ),
-        ),
+      ], minWidth: 260),
+      const SizedBox(height: 10),
       ...listing(
-        posts(page).map((p) {
+        items.map((p) {
           final mine = p['author'] == me['id'];
           return Card(
             child: ExpansionTile(
               key: ValueKey(p['id']),
+              initiallyExpanded: selected == p['id'],
               tilePadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 6,
               ),
               childrenPadding: const EdgeInsets.all(16),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-              leading: Icon(
-                hw ? Icons.menu_book : Icons.campaign,
-                color: Theme.of(ctx).colorScheme.primary,
+              leading: Glyph(
+                hw ? Icons.menu_book_outlined : Icons.campaign_outlined,
+                hw
+                    ? 1
+                    : p['audience'] == 'teachers'
+                    ? 3
+                    : 0,
               ),
               title: Text(
                 p['title'],
@@ -70,7 +97,12 @@ extension Features on SchoolState {
               ),
               subtitle: Text(
                 [
-                  if (hw) name('subjects', p['subject_id']),
+                  if (hw)
+                    name('subjects', p['subject_id'])
+                  else
+                    label(p['audience']),
+                  if (hw) '${label('due')} ${date(p['due'])}',
+                  if (hw && p['done'] == true) tr('Completed', 'مكتمل'),
                   p['writer'],
                   date(p['created'], time: true),
                   if (!mine && !p['read']) tr('Unread', 'غير مقروء'),
@@ -85,7 +117,13 @@ extension Features on SchoolState {
                 }
               },
               children: [
-                SelectableText(p['body']),
+                const Divider(),
+                const SizedBox(height: 16),
+                SelectableText(
+                  p['body'],
+                  style: Theme.of(ctx).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 12),
                 if (hw) Text("${label('due')} · ${date(p['due'])}"),
                 ...downloads(p['files']),
                 if (hw && student)
@@ -170,6 +208,8 @@ extension Features on SchoolState {
           ? tr('Instructions', 'التعليمات')
           : null,
     ),
+    const Divider(),
+    Text(tr('Attachments (optional)', 'المرفقات (اختياري)'), style: Ui.strong),
     ...uploads(),
     action(
       label('publish'),
@@ -183,25 +223,40 @@ extension Features on SchoolState {
       final term = find('terms', g['term_id']);
       final title =
           "${name('years', term['year_id'])} · ${term['name']} · ${name('subjects', g['subject_id'])}";
+      if (!containsQuery([title, g['name'], name('people', g['student_id'])])) {
+        continue;
+      }
       (map[title] ??= []).add(
         Card(
           child: ListTile(
-            title: Text(
-              [
-                if (teacher) name('people', g['student_id']),
-                g['name'],
-              ].join(' · '),
-            ),
-            subtitle: Text(
-              [
-                date(g['day']),
-                if (g['feedback'] != null) g['feedback'],
-              ].join('\n'),
-            ),
+            leading: wideList
+                ? null
+                : const Glyph(Icons.grade_outlined, 2, size: 36),
+            title: wideList
+                ? tableCells([
+                    if (teacher) Text(name('people', g['student_id'])),
+                    Text(g['name']),
+                    Text(date(g['day'])),
+                    Text(g['feedback'] ?? '—'),
+                  ])
+                : Text(
+                    [
+                      if (teacher) name('people', g['student_id']),
+                      g['name'],
+                    ].join(' · '),
+                  ),
+            subtitle: wideList
+                ? null
+                : Text(
+                    [
+                      date(g['day']),
+                      if (g['feedback'] != null) g['feedback'],
+                    ].join('\n'),
+                  ),
             trailing: Text(
               "${g['score']} / ${g['maximum']}",
               textDirection: TextDirection.ltr,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+              style: Ui.strong,
             ),
             onTap: teacher
                 ? () => go(
@@ -219,9 +274,10 @@ extension Features on SchoolState {
       );
     }
     return [
+      search(),
       if (teacher)
         action(
-          label('add'),
+          tr('Add assessment', 'إضافة تقييم'),
           () => go('grade', back: 'manage', data: {'day': state['today']}),
         ),
       ...listing(
@@ -239,6 +295,13 @@ extension Features on SchoolState {
                   ),
                 ),
               ),
+              if (wideList)
+                tableHead([
+                  if (teacher) label('student'),
+                  tr('Assessment', 'التقييم'),
+                  label('day'),
+                  tr('Feedback', 'الملاحظات'),
+                ]),
               ...e.value,
             ],
           ),
@@ -272,35 +335,85 @@ extension Features on SchoolState {
     ),
     field('name', title: tr('Assessment', 'التقييم')),
     dayField(ctx, 'day'),
-    field('score', numeric: true, title: label('grade')),
-    field('maximum', numeric: true),
+    flow(
+      [
+        field('score', numeric: true, title: label('grade')),
+        field('maximum', numeric: true),
+      ],
+      minWidth: 136,
+      gap: 12,
+    ),
+    if (draft['score'] is num &&
+        draft['maximum'] is num &&
+        draft['score'] > draft['maximum'])
+      Text(
+        tr('The score exceeds the maximum.', 'الدرجة تتجاوز الحد الأعلى.'),
+        style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+      )
+    else
+      Text(label('score'), style: ctx.meta),
     field('feedback', lines: 3),
     submit('grade'),
   ];
   List<Widget> contacts() => [
     search(),
+    if (wideList)
+      tableHead([label('name'), label('role'), label('section_id')]),
     ...listing(
-      rows('people').where(match).map((p) {
-        final n =
-            rows(
-              'counts',
-            ).where((a) => a['sender'] == p['id']).firstOrNull?['n'] ??
-            0;
-        return Card(
-          child: ListTile(
-            leading: badge(n, const CircleAvatar(child: Icon(Icons.person))),
-            title: Text(p['name']),
-            subtitle: Text(
-              [
-                label(p['role']),
-                if (p['school_id'] != null) p['school_id'],
-                if (p['section_id'] != null) section(p['section_id']),
-              ].join(' · '),
-            ),
-            onTap: () => go('thread', back: page, id: p['id']),
-          ),
-        );
-      }),
+      (rows('people').where(match).toList()..sort(
+            (a, b) =>
+                ((rows('counts')
+                                .where((c) => c['sender'] == b['id'])
+                                .firstOrNull?['latest'] ??
+                            0)
+                        as int)
+                    .compareTo(
+                      rows('counts')
+                              .where((c) => c['sender'] == a['id'])
+                              .firstOrNull?['latest'] ??
+                          0,
+                    ),
+          ))
+          .map((p) {
+            final n =
+                rows(
+                  'counts',
+                ).where((a) => a['sender'] == p['id']).firstOrNull?['n'] ??
+                0;
+            return Card(
+              child: ListTile(
+                leading: wideList ? null : badge(n, avatar(p['name'])),
+                trailing: Icon(Icons.chat_bubble_outline_rounded),
+                title: wideList
+                    ? tableCells([
+                        Row(
+                          children: [
+                            badge(n, avatar(p['name'])),
+                            const SizedBox(width: 14),
+                            Expanded(child: Text(p['name'])),
+                          ],
+                        ),
+                        Text(label(p['role'])),
+                        Text(
+                          p['section_id'] == null
+                              ? '—'
+                              : section(p['section_id']),
+                        ),
+                      ])
+                    : Text(p['name']),
+                subtitle: wideList
+                    ? null
+                    : Text(
+                        [
+                          label(p['role']),
+                          if (p['school_id'] != null) p['school_id'],
+                          if (p['section_id'] != null) section(p['section_id']),
+                        ].join(' · '),
+                      ),
+                onTap: () => go('thread', back: page, id: p['id']),
+              ),
+            );
+          }),
     ),
   ];
   Future<void> loadChat({bool send = false}) async {
@@ -321,16 +434,26 @@ extension Features on SchoolState {
 
   Widget conversation(BuildContext ctx) => Center(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 760),
+      constraints: const BoxConstraints(maxWidth: 940),
       child: Column(
         children: [
-          ListTile(
-            title: Text(name('people', peer)),
-            leading: const CircleAvatar(child: Icon(Icons.person)),
+          Material(
+            color: ctx.colors.surface,
+            child: ListTile(
+              title: Text(name('people', peer)),
+              subtitle: Text(label(find('people', peer)['role'] ?? '')),
+              leading: avatar(name('people', peer)),
+            ),
           ),
+          const Divider(),
           Expanded(
             child: chat.isEmpty
-                ? Center(child: Text(label('empty')))
+                ? Center(
+                    child: blank(
+                      tr('Start a conversation', 'ابدأ المحادثة'),
+                      Icons.forum_outlined,
+                    ),
+                  )
                 : ListView.builder(
                     reverse: true,
                     itemCount: chat.length,
@@ -343,7 +466,10 @@ extension Features on SchoolState {
                             : AlignmentDirectional.centerStart,
                         child: Container(
                           constraints: BoxConstraints(
-                            maxWidth: MediaQuery.sizeOf(ctx).width * .75,
+                            maxWidth: min(
+                              590,
+                              MediaQuery.sizeOf(ctx).width * .75,
+                            ),
                           ),
                           padding: const EdgeInsets.all(14),
                           margin: const EdgeInsets.symmetric(
@@ -351,7 +477,12 @@ extension Features on SchoolState {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadiusDirectional.only(
+                              topStart: const Radius.circular(18),
+                              topEnd: const Radius.circular(18),
+                              bottomStart: Radius.circular(mine ? 18 : 4),
+                              bottomEnd: Radius.circular(mine ? 4 : 18),
+                            ),
                             color: mine
                                 ? blue
                                 : Theme.of(ctx).colorScheme.surface,
@@ -368,7 +499,7 @@ extension Features on SchoolState {
                               Text(
                                 date(m['created'], time: true),
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: mine ? Colors.white70 : null,
                                 ),
                               ),
@@ -379,25 +510,31 @@ extension Features on SchoolState {
                     },
                   ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: message,
-                    minLines: 1,
-                    maxLines: 4,
-                    decoration: InputDecoration(
-                      hintText: tr('Write a message', 'اكتب رسالة'),
+          const Divider(),
+          ColoredBox(
+            color: ctx.colors.surface,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: message,
+                      minLines: 1,
+                      maxLines: 4,
+                      decoration: InputDecoration(
+                        hintText: tr('Write a message', 'اكتب رسالة'),
+                      ),
                     ),
                   ),
-                ),
-                IconButton.filled(
-                  onPressed: () => run(() => loadChat(send: true)),
-                  icon: const Icon(Icons.send),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  IconButton.filled(
+                    tooltip: tr('Send', 'إرسال'),
+                    onPressed: () => run(() => loadChat(send: true)),
+                    icon: const Icon(Icons.send),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -456,89 +593,110 @@ extension Features on SchoolState {
 
     final group = filters['section_id'];
     return [
-      pick(
-        'section_id',
-        options(
-          'sections',
-          where: (s) =>
-              admin ||
-              rows('assignments').any((a) => a['section_id'] == s['id']),
-        ),
-        source: filters,
-        any: admin,
-        change: (_) {
-          filters.remove('student_id');
-          reload();
-        },
-      ),
-      dayField(
-        ctx,
-        'from',
-        source: filters,
-        change: () {
-          if (teacher || filters['from'].compareTo(filters['to']) > 0) {
-            filters['to'] = filters['from'];
-          }
-          reload();
-        },
-      ),
-      if (admin) ...[
-        dayField(ctx, 'to', source: filters, change: reload),
-        pick(
-          'student_id',
-          options(
-            'accounts',
-            where: (p) =>
-                p['role'] == 'student' &&
-                (group == null || p['section_id'] == group),
+      Panel(
+        stackOf([
+          heading(tr('Attendance filters', 'تصفية الحضور')),
+          flow(
+            [
+              pick(
+                'section_id',
+                options(
+                  'sections',
+                  where: (s) =>
+                      admin ||
+                      rows(
+                        'assignments',
+                      ).any((a) => a['section_id'] == s['id']),
+                ),
+                source: filters,
+                any: admin,
+                change: (_) {
+                  filters.remove('student_id');
+                  reload();
+                },
+              ),
+              dayField(
+                ctx,
+                'from',
+                source: filters,
+                change: () {
+                  if (teacher || filters['from'].compareTo(filters['to']) > 0) {
+                    filters['to'] = filters['from'];
+                  }
+                  reload();
+                },
+              ),
+              if (admin) ...[
+                dayField(ctx, 'to', source: filters, change: reload),
+                pick(
+                  'student_id',
+                  options(
+                    'accounts',
+                    where: (p) =>
+                        p['role'] == 'student' &&
+                        (group == null || p['section_id'] == group),
+                  ),
+                  source: filters,
+                  any: true,
+                  change: reload,
+                ),
+                pick(
+                  'status',
+                  words(statuses),
+                  source: filters,
+                  any: true,
+                  change: reload,
+                ),
+              ],
+            ],
+            columns: 3,
+            minWidth: 210,
+            gap: 10,
           ),
-          source: filters,
-          any: true,
-          change: reload,
-        ),
-        pick(
-          'status',
-          words(statuses),
-          source: filters,
-          any: true,
-          change: reload,
-        ),
-        action(
-          tr('Export CSV', 'تصدير CSV'),
-          () => run(
-            () => download(
-              'attendance.csv',
-              utf8.encode('\ufeff${attendanceCsv(records, section)}'),
+          if (admin) ...[
+            action(
+              tr('Export CSV', 'تصدير CSV'),
+              () => run(
+                () => download(
+                  'attendance.csv',
+                  utf8.encode('\ufeff${attendanceCsv(records, section)}'),
+                ),
+              ),
+              icon: Icons.download,
             ),
-          ),
-          icon: Icons.download,
-        ),
-        Text(
-          tr(
-            'For unrecorded students, choose one section and one day with all statuses.',
-            'لعرض من لم يُسجّل حضورهم، اختر شعبة ويوماً واحداً وكل الحالات.',
-          ),
-        ),
-      ],
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final k in statuses)
-            Chip(
-              label: Text(
-                "${label(k)} · ${records.where((r) => r['status'] == k).length}",
+            Text(
+              tr(
+                'For unrecorded students, choose one section and one day with all statuses.',
+                'لعرض من لم يُسجّل حضورهم، اختر شعبة ويوماً واحداً وكل الحالات.',
               ),
             ),
-        ],
+          ],
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final k in statuses)
+                Chip(
+                  label: Text(
+                    "${label(k)} · ${records.where((r) => r['status'] == k).length}",
+                  ),
+                ),
+            ],
+          ),
+        ], gap: 10),
       ),
+      const SizedBox(height: 16),
+      search(),
       if (single)
-        for (final p in rows('people').where(
-          (a) =>
-              a['section_id'] == group &&
-              (filters['student_id'] == null ||
-                  a['id'] == filters['student_id']) &&
-              !records.any((r) => r['student_id'] == a['id']),
-        ))
+        for (final p
+            in rows('people')
+                .where(match)
+                .where(
+                  (a) =>
+                      a['section_id'] == group &&
+                      (filters['student_id'] == null ||
+                          a['id'] == filters['student_id']) &&
+                      !records.any((r) => r['student_id'] == a['id']),
+                ))
           Card(
             child: ListTile(
               title: Text(p['name']),
@@ -547,14 +705,38 @@ extension Features on SchoolState {
               onTap: () => mark(ctx, p, filters['from'], group),
             ),
           ),
-      if (!single && records.isEmpty) Text(label('empty')),
-      for (final r in records)
+      if (!single && records.isEmpty) Panel(blank(label('empty'))),
+      if (wideList && records.isNotEmpty)
+        tableHead([
+          label('student'),
+          label('day'),
+          label('status'),
+          tr('Updated by', 'آخر تعديل'),
+        ]),
+      for (final r in records.where(match))
         Card(
           child: ListTile(
-            title: Text("${r['name']} · ${label(r['status'])}"),
-            subtitle: Text(
-              "${date(r['day'])} · ${section(r['section_id'])}\n${r['editor_name']} · ${date(r['changed'], time: true)}",
-            ),
+            title: wideList
+                ? tableCells([
+                    Text("${r['name']}\n${section(r['section_id'])}"),
+                    Text(date(r['day'])),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Tag(
+                        label(r['status']),
+                        [1, 4, 2, 3][statuses.indexOf(r['status'])],
+                      ),
+                    ),
+                    Text(
+                      "${r['editor_name']}\n${date(r['changed'], time: true)}",
+                    ),
+                  ])
+                : Text("${r['name']} · ${label(r['status'])}"),
+            subtitle: wideList
+                ? null
+                : Text(
+                    "${date(r['day'])} · ${section(r['section_id'])}\n${r['editor_name']} · ${date(r['changed'], time: true)}",
+                  ),
             trailing: const Icon(Icons.edit_outlined),
             onTap: () => mark(ctx, r, r['day'], r['section_id']),
           ),

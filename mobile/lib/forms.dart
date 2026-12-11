@@ -45,7 +45,12 @@ extension Forms on SchoolState {
                   fx('tap');
                   fn();
                 },
-          icon: Icon(icon),
+          icon: busy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(icon),
           label: Text(text),
         ),
       );
@@ -60,11 +65,35 @@ extension Forms on SchoolState {
     ValueChanged<String>? change,
   }) {
     final data = source ?? draft;
+    num? parseNumber(String value) {
+      final n = num.tryParse(
+        normalizeDigits(value.trim()).replaceAll('٫', '.'),
+      );
+      return n != null && n.isFinite ? n : null;
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: TextFormField(
         key: ValueKey('$page-$k-${identityHashCode(data)}'),
         initialValue: data[k]?.toString(),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        validator: (v) {
+          if ((numeric ||
+                  const {'name', 'title', 'body', 'school_id'}.contains(k)) &&
+              (v ?? '').trim().isEmpty) {
+            return tr('Required', 'حقل مطلوب');
+          }
+          if (numeric) {
+            final n = parseNumber(v ?? '');
+            if (n == null || n < 0 || (k == 'maximum' && n == 0)) {
+              return k == 'maximum'
+                  ? tr('Enter a number above zero', 'أدخل رقماً أكبر من صفر')
+                  : tr('Enter zero or more', 'أدخل صفراً أو أكثر');
+            }
+          }
+          return null;
+        },
         obscureText: secret,
         enableSuggestions: !secret,
         autocorrect: !secret,
@@ -78,9 +107,8 @@ extension Forms on SchoolState {
           alignLabelWithHint: lines > 1,
         ),
         onChanged: (v) {
-          data[k] = numeric
-              ? num.tryParse(normalizeDigits(v).replaceAll('٫', '.'))
-              : v;
+          data[k] = numeric ? parseNumber(v) : v;
+          if (numeric) update(() {});
           change?.call(v);
         },
       ),
@@ -273,6 +301,36 @@ extension Forms on SchoolState {
     () => run(() => commit(op, draft, target: previous ?? 'home')),
     icon: Icons.check,
   );
+  bool get wideList =>
+      MediaQuery.sizeOf(nav.currentContext!).width >= 850 &&
+      !nav.currentContext!.bigText;
+  bool containsQuery(List values) =>
+      values.join(' ').toLowerCase().contains(query);
+  Widget tableCells(List<Widget> values) => Table(
+    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    columnWidths: const {0: FlexColumnWidth(1.45)},
+    children: [
+      TableRow(
+        children: [
+          for (final cell in values)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 10),
+              child: cell,
+            ),
+        ],
+      ),
+    ],
+  );
+  Widget tableHead(List<String> titles) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 58, 14),
+    child: tableCells([
+      for (final s in titles)
+        Text(
+          s,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        ),
+    ]),
+  );
   Widget search() => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextField(
@@ -287,20 +345,47 @@ extension Forms on SchoolState {
       "${a['name']} ${a['school_id'] ?? ''}".toLowerCase().contains(query);
   List<Widget> listing(Iterable<Widget> list) => list.isEmpty
       ? [
-          Padding(
-            padding: const EdgeInsets.all(30),
-            child: Center(child: Text(label('empty'))),
+          Panel(
+            blank(
+              query.isEmpty
+                  ? label('empty')
+                  : tr('No matching records', 'لا توجد نتائج مطابقة'),
+              query.isEmpty ? Icons.inbox_outlined : Icons.search_off,
+            ),
           ),
         ]
       : list.toList();
   List<Widget> accounts(BuildContext ctx) => [
-    action(
-      label('add'),
-      () => go('account', data: {'role': 'student'}, back: 'accounts'),
+    Panel(
+      stackOf([
+        heading(
+          tr('School directory', 'دليل المدرسة'),
+          trailing: action(
+            createUser,
+            () => go('account', data: {'role': 'student'}, back: 'accounts'),
+            icon: Icons.person_add_alt_1_outlined,
+          ),
+        ),
+        flow(
+          [
+            search(),
+            pick('role', words(['student', 'teacher', 'admin']), any: true),
+            pick('status', words(['active', 'disabled']), any: true),
+          ],
+          columns: 3,
+          minWidth: 210,
+          gap: 12,
+        ),
+      ], gap: 6),
     ),
-    search(),
-    pick('role', words(['student', 'teacher', 'admin']), any: true),
-    pick('status', words(['active', 'disabled']), any: true),
+    const SizedBox(height: 16),
+    if (wideList)
+      tableHead([
+        label('name'),
+        label('school_id'),
+        label('role'),
+        label('status'),
+      ]),
     ...listing(
       rows('accounts')
           .where(
@@ -313,10 +398,33 @@ extension Forms on SchoolState {
           .map(
             (a) => Card(
               child: ExpansionTile(
-                title: Text(a['name']),
-                subtitle: Text(
-                  "${label(a['role'])} · \u2066${a['school_id']}\u2069 · ${label(a['active'] ? 'active' : 'disabled')}",
-                ),
+                key: ValueKey(a['id']),
+                leading: wideList ? null : avatar(a['name']),
+                title: wideList
+                    ? tableCells([
+                        Row(
+                          children: [
+                            avatar(a['name'], size: 34),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(a['name'])),
+                          ],
+                        ),
+                        Text("\u2066${a['school_id']}\u2069"),
+                        Text(label(a['role'])),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Tag(
+                            label(a['active'] ? 'active' : 'disabled'),
+                            a['active'] ? 1 : 4,
+                          ),
+                        ),
+                      ])
+                    : Text(a['name']),
+                subtitle: wideList
+                    ? null
+                    : Text(
+                        "${label(a['role'])} · \u2066${a['school_id']}\u2069 · ${label(a['active'] ? 'active' : 'disabled')}",
+                      ),
                 children: [
                   if (a['section_id'] != null) Text(section(a['section_id'])),
                   if (a['enrolled'] != null)
@@ -451,8 +559,10 @@ extension Forms on SchoolState {
   }
 
   List<Widget> accountForm(BuildContext ctx) => [
-    field('name', title: tr('Full name', 'الاسم الكامل')),
-    field('school_id', ltr: true),
+    flow([
+      field('name', title: tr('Full name', 'الاسم الكامل')),
+      field('school_id', ltr: true),
+    ]),
     pick('role', words(['student', 'teacher', 'admin'])),
     if (draft['role'] == 'student') pick('section_id', options('sections')),
     if (draft['role'] == 'teacher')
@@ -472,7 +582,7 @@ extension Forms on SchoolState {
         ltr: true,
         secret: true,
       ),
-      Text(label('weak')),
+      Text(label('weak'), style: ctx.meta),
     ],
     action(
       label('save'),
@@ -572,51 +682,71 @@ extension Forms on SchoolState {
     ),
   ];
   List<Widget> schedules() => [
+    search(),
+    if (draft['month'] != null)
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: InputChip(
+          label: Text(monthTitle(draft['month'])),
+          onDeleted: () => update(() => draft.remove('month')),
+        ),
+      ),
     action(
-      label('add'),
+      tr('Add monthly schedule', 'إضافة جدول شهري'),
       () => go(
         'monthly',
         back: 'schedule',
-        data: {'month': state['today'].substring(0, 7), 'csv': '$header\n'},
+        data: {
+          'month': draft['month'] ?? state['today'].substring(0, 7),
+          'csv': '$header\n',
+        },
       ),
     ),
     ...listing(
-      rows('schedules').map(
-        (s) => Card(
-          child: ListTile(
-            title: Text(section(s['section_id'])),
-            subtitle: Text(s['month'].substring(0, 7)),
-            trailing: const Icon(Icons.edit),
-            onTap: () => run(() async {
-              final data = await api.call('monthly', {'id': s['id']});
-              final group = find('sections', s['section_id']);
-              final lines = asCsv([
-                for (final l in data['rows'])
-                  [
-                    l['day'],
-                    l['slot'],
-                    name('subjects', l['subject_id']),
-                    find('accounts', l['teacher_id'])['school_id'] ?? '',
-                    l['start_time']?.substring(0, 5) ?? '',
-                    l['end_time']?.substring(0, 5) ?? '',
-                  ],
-              ]);
-              go(
-                'monthly',
-                back: 'schedule',
-                data: {
-                  'existing': data['files'],
-                  'csv': '$header\n$lines',
-                  'month': s['month'].substring(0, 7),
-                  'year_id': group['year_id'],
-                  'class_id': group['class_id'],
-                  'section_id': s['section_id'],
-                },
-              );
-            }),
+      rows('schedules')
+          .where(
+            (s) =>
+                (draft['month'] == null ||
+                    s['month'].startsWith(draft['month'])) &&
+                containsQuery([section(s['section_id']), s['month']]),
+          )
+          .map(
+            (s) => Card(
+              child: ListTile(
+                leading: const Glyph(Icons.calendar_month_outlined, 1),
+                title: Text(section(s['section_id'])),
+                subtitle: Text(monthTitle(s['month'].substring(0, 7))),
+                trailing: const Icon(Icons.edit),
+                onTap: () => run(() async {
+                  final data = await api.call('monthly', {'id': s['id']});
+                  final group = find('sections', s['section_id']);
+                  final lines = asCsv([
+                    for (final l in data['rows'])
+                      [
+                        l['day'],
+                        l['slot'],
+                        name('subjects', l['subject_id']),
+                        find('accounts', l['teacher_id'])['school_id'] ?? '',
+                        l['start_time']?.substring(0, 5) ?? '',
+                        l['end_time']?.substring(0, 5) ?? '',
+                      ],
+                  ]);
+                  go(
+                    'monthly',
+                    back: 'schedule',
+                    data: {
+                      'existing': data['files'],
+                      'csv': '$header\n$lines',
+                      'month': s['month'].substring(0, 7),
+                      'year_id': group['year_id'],
+                      'class_id': group['class_id'],
+                      'section_id': s['section_id'],
+                    },
+                  );
+                }),
+              ),
+            ),
           ),
-        ),
-      ),
     ),
   ];
   List<Widget> manualLesson(BuildContext ctx) {
@@ -714,6 +844,7 @@ extension Forms on SchoolState {
     void reset() => draft.remove('preview');
     final preview = draft['preview'];
     return [
+      heading(tr('1. Class and month', '١. الصف والشهر')),
       dayField(ctx, 'month', change: reset),
       for (final k in ['years', 'classes'])
         pick(
@@ -771,6 +902,7 @@ extension Forms on SchoolState {
           'أدخل الصفوف أو عدّلها. استخدم YYYY-MM-DD والحصة 1–7 واسم المادة المطابق ورقم المدرس الاختياري ووقت 24 ساعة. أبقِ الفواصل للحقول الفارغة.',
         ),
       ),
+      heading(tr('2. Lesson plan', '٢. خطة الدروس')),
       ...manualLesson(ctx),
       field(
         'csv',
@@ -781,6 +913,7 @@ extension Forms on SchoolState {
           if (draft.containsKey('preview')) update(reset);
         },
       ),
+      const Divider(),
       Text(tr('Optional reference only', 'مرفق مرجعي اختياري فقط')),
       ...uploads(),
       action(
@@ -791,6 +924,10 @@ extension Forms on SchoolState {
         icon: Icons.preview,
       ),
       if (preview != null) ...[
+        heading(
+          tr('3. Check before publishing', '٣. المراجعة قبل النشر'),
+          trailing: Tag("${preview['rows'].length} ${tr('lessons', 'حصة')}", 1),
+        ),
         if (preview['errors'].isNotEmpty)
           Text(
             "${label('csv')} · ${tr('Rows', 'الصفوف')} ${preview['errors'].join(', ')}",

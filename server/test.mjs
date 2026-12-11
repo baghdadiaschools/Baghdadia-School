@@ -286,6 +286,23 @@ try {
       );
     });
   }
+  const today = (await a("state")).today;
+  await t("attendance", { ...mark, day: today, status: "absent" });
+  const overview = await a("state");
+  assert.deepEqual(overview.coverage, { recorded: 1, absent: 1, missing: 1 });
+  assert.equal(overview.activity[0].action, "attendance");
+  assert.deepEqual(Object.keys(overview.activity[0]).sort(), [
+    "action",
+    "created",
+    "name",
+  ]);
+  for (const nonAdmin of [t, s2]) {
+    const data = await nonAdmin("state");
+    assert.ok(!("coverage" in data || "activity" in data));
+  }
+  console.log(
+    "PASS admin-only attendance coverage and restricted activity fields",
+  );
   await a("disable", { id: kid.id });
   await s2("state", {}, "session");
   await a("activate", { id: kid.id });

@@ -1,4 +1,14 @@
-# Verification · 11 December 2026
+# Verification · 12 December 2026
+
+## Responsive redesign
+
+- All 18 Flutter tests passed. Twelve combinations cover 390, 768 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
+- The additional phone test focuses the Arabic message composer with 150% text and a simulated keyboard. It checks that the input stays above the settings control and both remain above the keyboard.
+- The release web build and HTTP/PostgreSQL suite passed, including a separate live Flutter HTTP client test. New checks cover recorded, absent and missing totals and limit activity summaries to administrators. Activity contains only editor name, action and timestamp.
+- Flutter analysis reported five informational notices (four SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
+- Screenshots generated with the capture flag below are Flutter widget renders with fictional records. The application uses the authenticated school API. Captures are written to `mobile/build/screens`.
+
+## Test environment
 
 Windows host with Flutter 3.50.3, Dart 3.14.3, Node 24.21 and real PostgreSQL 18.1. Automated checks passed at the layers described below. No Android or iOS device run took place.
 
@@ -10,13 +20,14 @@ Install the dependencies in [README.md](README.md), including server dev depende
 cd mobile
 flutter pub get
 flutter analyze --no-pub
-flutter test --no-pub -r expanded
+flutter test --no-pub -r expanded --dart-define=CAPTURE=true
+flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --no-pub
 cd ../server
 npm ci
-npm run verify
+node test.mjs --web --flutter
 ```
 
-The server suite creates a disposable PostgreSQL cluster on loopback port 25336, migrates it twice, starts the HTTP service on a dynamic port and runs API assertions. The verify command also launches the Flutter HTTP client against that same live service. The test cluster is independent of the local school database. Use npm test for the server-only run. The five standard Flutter tests include isolated UI fixtures, which are confined to the test folder.
+The server suite creates a disposable PostgreSQL cluster on loopback port 25336, migrates it twice, starts the HTTP service on a dynamic port and runs API assertions. The --flutter flag also launches the Flutter HTTP client against that same live service. The test cluster is independent of the local school database. Use npm test for the server-only run. UI fixtures are confined to the test folder.
 
 ## Results
 
@@ -34,11 +45,11 @@ The server suite creates a disposable PostgreSQL cluster on loopback port 25336,
 | 15–16. Revocation and authorization | Passed disable, reactivate, delete, retained attendance, last administrator protection, replacement code revocation, login throttling and direct unauthorized requests. |
 | 17. AI | The student widget test tapped the disabled card and observed no navigation or additional API call. |
 
-The final run passed five Flutter tests, the HTTP/PostgreSQL suite and one live Flutter client test. The development database migration and sample seed succeeded on repeated starts. The bundled MP4 SHA-256 matched the input. Flutter analysis reported three informational deprecations involving the SDK Material import and localization delegate, with no errors or warnings.
+The original development database migration and sample seed succeeded on repeated starts. The bundled MP4 SHA-256 matched the input.
 
 ## Remaining checks before distribution
 
 - Flutter Doctor reported no Android SDK. Android debug APK and Android bundle attempts stopped there. A Windows-target bundle attempt also lacked the Visual Studio build toolchain. Windows desktop is outside the target platforms. iOS compilation and signing require macOS with Xcode.
 - Check both native targets with two physical devices. Verify camera denial and fallback, QR capture, Keychain or Keystore persistence, credential export, attachment opening, CSV saving, keyboard and safe areas. Test large Arabic and English text on a small phone and a tablet.
 - Verify cold startup, the static fallback, silent mode, concurrent audio, haptics, notification deduplication, accessibility reduction and frame pacing on devices. No measured refresh-rate or audio-focus guarantee is made.
-- Run production-scale and independent security reviews, exercise backup restoration, configure real TLS, sign and distribute through school-controlled accounts. No deployment was performed.
+- Run production-scale and independent security reviews, exercise backup restoration, verify deployment and database retention settings, sign and distribute through school-controlled accounts.
