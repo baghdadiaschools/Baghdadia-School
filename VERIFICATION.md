@@ -2,10 +2,10 @@
 
 ## Responsive redesign
 
-- All 22 Flutter tests passed. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. At the three wider sizes the tests also check that all four administrator summary icons share a row. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
+- All 22 Flutter tests passed. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. The tests check square action buttons in two mirrored columns, tap the first button, and open and close both drawers at each width. At 390 pixels the admin tests also drag inwards from both edges with Arabic and English selected. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
 - The additional phone test focuses the Arabic message composer with 150% text and a simulated keyboard. It checks that the input stays above the settings control and both remain above the keyboard.
 - The release web build and HTTP/PostgreSQL suite passed, including a separate live Flutter HTTP client test. New checks cover recorded, absent and missing totals and limit activity summaries to administrators. Activity contains only editor name, action and timestamp.
-- Flutter analysis reported five informational notices (four SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
+- Flutter analysis reported six informational notices (four SDK deprecation notices and two style conventions), no warnings or errors. No physical-device or frame-rate testing was performed.
 - Screenshots generated with the capture flag below are Flutter widget renders with fictional records. The application uses the authenticated school API. Captures are written to `mobile/build/screens`.
 
 ## Test environment

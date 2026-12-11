@@ -1,5 +1,11 @@
 # School operating guide · دليل الإدارة
 
+## Dashboard navigation
+
+Select the menu icon for all tools, including School setup. Select the bell for notifications, monthly schedule status and recent activity. Teachers can also find their assignments and administration notices there. On touchscreens swipe inward from the corresponding edge. The menu opens on the left in English and on the right in Arabic. Settings stays at the bottom.
+
+تفتح أيقونة القائمة أدوات المدرسة، بما فيها إعداد المدرسة. اضغط على الجرس لعرض التنبيهات وحالة الجداول والنشاط الأخير. يجد المدرّس هنا أيضاً الشعب والمواد المكلّف بها وإعلانات الإدارة. اسحب من حافة الشاشة نحو الداخل لفتح اللوحة. تظهر القائمة على اليمين بالعربية وعلى اليسار بالإنجليزية. تبقى الإعدادات في أسفل الشاشة.
+
 ## First login and organization
 
 1. Sign in using the bootstrap code. In الإعدادات / Settings choose English or العربية. Settings also control appearance, sound, volume, motion, haptics and in-app indicators.

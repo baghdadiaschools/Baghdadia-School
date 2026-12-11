@@ -89,7 +89,7 @@ extension Workspace on SchoolState {
     if (key == 'home') refreshPage();
   }
 
-  Widget sidebar(BuildContext ctx, {bool drawer = false}) {
+  Widget sidebar(BuildContext ctx) {
     final groups = {
       tr('Workspace', 'مساحة العمل'): [
         'home',
@@ -127,7 +127,7 @@ extension Workspace on SchoolState {
         ? previous
         : page;
     void select(String k) {
-      if (drawer) Navigator.of(ctx).pop();
+      workspaceKey.currentState?.closeDrawer();
       navigate(k);
     }
 
@@ -210,14 +210,8 @@ extension Workspace on SchoolState {
       );
     }
 
-    return Container(
-      width: 256,
-      decoration: BoxDecoration(
-        color: ctx.colors.surface,
-        border: BorderDirectional(
-          end: BorderSide(color: ctx.colors.outlineVariant),
-        ),
-      ),
+    return Material(
+      color: ctx.colors.surface,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 20, 14, 12),
@@ -238,9 +232,14 @@ extension Workspace on SchoolState {
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => workspaceKey.currentState?.closeDrawer(),
+                  ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               const Divider(),
               Expanded(
                 child: ListView(
@@ -264,7 +263,7 @@ extension Workspace on SchoolState {
                         ),
                       ),
                       for (final (i, k) in group.value.indexed)
-                        drawer ? enter(item(k), i) : item(k),
+                        enter(item(k), i),
                     ],
                   ],
                 ),
@@ -297,7 +296,7 @@ extension Workspace on SchoolState {
                     ],
                   ),
                 ),
-              if (!drawer) settingsPill() else logout(ctx),
+              logout(ctx),
             ],
           ),
         ),
@@ -320,24 +319,39 @@ extension Workspace on SchoolState {
         ),
         child: Row(
           children: [
-            if (!desktop && (page == 'home' || !compact))
-              SizedBox.square(
-                dimension: 48,
-                child: Builder(
-                  builder: (sc) => IconButton(
-                    tooltip: MaterialLocalizations.of(sc).openAppDrawerTooltip,
-                    icon: const Icon(Icons.menu_rounded),
-                    onPressed: () => Scaffold.of(sc).openDrawer(),
-                  ),
+            SizedBox.square(
+              dimension: 48,
+              child: Builder(
+                builder: (sc) => IconButton(
+                  tooltip: MaterialLocalizations.of(sc).openAppDrawerTooltip,
+                  icon: const Icon(Icons.menu_rounded),
+                  onPressed: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    Scaffold.of(sc).openDrawer();
+                  },
                 ),
               ),
+            ),
+            if (!compact && page == 'home') ...[
+              const SizedBox(width: 8),
+              brandLogo(42),
+              const SizedBox(width: 12),
+            ],
             if (page != 'home')
               SizedBox.square(
                 dimension: 48,
                 child: BackButton(onPressed: back),
               ),
             Expanded(
-              child: Text(title, style: compact ? Ui.strong : Ui.heading),
+              child: !compact && page == 'home'
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(school, style: Ui.title),
+                        Text(overview, style: ctx.meta),
+                      ],
+                    )
+                  : Text(title, style: compact ? Ui.strong : Ui.heading),
             ),
             if (!compact)
               IconButton(
@@ -345,7 +359,7 @@ extension Workspace on SchoolState {
                 onPressed: refreshPage,
                 icon: const Icon(Icons.refresh_rounded, size: 21),
               ),
-            if (compact)
+            if (compact && page == 'home')
               SizedBox.square(
                 dimension: 48,
                 child: IconButton(
@@ -354,7 +368,7 @@ extension Workspace on SchoolState {
                   onPressed: () => savePref('lang', ar ? 'en' : 'ar'),
                 ),
               )
-            else
+            else if (!compact)
               TextButton(
                 onPressed: () => savePref('lang', ar ? 'en' : 'ar'),
                 style: TextButton.styleFrom(
@@ -381,12 +395,18 @@ extension Workspace on SchoolState {
             SizedBox.square(
               dimension: 48,
               child: IconButton(
-                tooltip: label('alerts'),
+                tooltip: tr(
+                  'Notifications and updates',
+                  'التنبيهات والمستجدات',
+                ),
                 icon: badge(
                   pending,
                   const Icon(Icons.notifications_none_rounded),
                 ),
-                onPressed: () => navigate('alerts'),
+                onPressed: () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  workspaceKey.currentState?.openEndDrawer();
+                },
               ),
             ),
             if (!compact)
@@ -395,6 +415,22 @@ extension Workspace on SchoolState {
                 width: 1,
                 color: ctx.colors.outlineVariant,
                 margin: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+            if (!compact && MediaQuery.sizeOf(ctx).width > 900)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      me['name'],
+                      style: Ui.strong,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(label(role), style: ctx.meta),
+                  ],
+                ),
               ),
             SizedBox(
               width: compact ? 44 : 76,
@@ -453,7 +489,7 @@ extension Workspace on SchoolState {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: home
-                        ? 1480
+                        ? 1060
                         : form
                         ? 840
                         : 1200,
@@ -501,67 +537,94 @@ extension Workspace on SchoolState {
         if (!did && !home) back();
       },
       child: Scaffold(
-        key: const ValueKey('school'),
-        drawer: desktop
-            ? null
-            : Drawer(
-                width: 300,
-                child: Builder(builder: (c) => sidebar(c, drawer: true)),
-              ),
-        body: Row(
-          children: [
-            if (desktop) IgnorePointer(ignoring: busy, child: sidebar(ctx)),
-            Expanded(
-              child: SafeArea(
-                bottom: false,
-                child: Column(
-                  children: [
-                    IgnorePointer(ignoring: busy, child: toolbar(ctx, desktop)),
-                    SizedBox(
-                      height: 2,
-                      child: busy ? const LinearProgressIndicator() : null,
+        key: workspaceKey,
+        drawerEnableOpenDragGesture: !busy,
+        endDrawerEnableOpenDragGesture: !busy,
+        drawerEdgeDragWidth: 28,
+        onDrawerChanged: (opened) => fx(opened ? 'open' : 'close'),
+        onEndDrawerChanged: (opened) => fx(opened ? 'open' : 'close'),
+        drawer: Drawer(
+          width: min(324.0, MediaQuery.sizeOf(ctx).width * .9),
+          child: Builder(builder: sidebar),
+        ),
+        endDrawer: Drawer(
+          width: min(410.0, MediaQuery.sizeOf(ctx).width * .94),
+          child: Builder(
+            builder: (ctx) => SafeArea(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(label('alerts'), style: Ui.title),
+                    trailing: IconButton(
+                      tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
+                      onPressed: () =>
+                          workspaceKey.currentState?.closeEndDrawer(),
+                      icon: const Icon(Icons.close_rounded),
                     ),
-                    Expanded(
-                      child: IgnorePointer(
-                        ignoring: busy,
-                        child: AnimatedSwitcher(
-                          duration: reduced ? 60.ms : Ui.page,
-                          reverseDuration: reduced ? Duration.zero : 150.ms,
-                          transitionBuilder: (child, a) => FadeTransition(
-                            opacity: a,
-                            child: reduced
-                                ? child
-                                : SlideTransition(
-                                    position:
-                                        Tween(
-                                          begin: const Offset(0, .065),
-                                          end: Offset.zero,
-                                        ).animate(
-                                          CurvedAnimation(
-                                            parent: a,
-                                            curve: Curves.easeOutBack,
-                                          ),
-                                        ),
-                                    child: child,
-                                  ),
-                          ),
-                          child: content,
-                        ),
-                      ),
+                  ),
+                  const Divider(),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        stackOf([
+                          ...notifications(ctx),
+                          ...sideUpdates(ctx),
+                        ], gap: 16),
+                      ],
                     ),
-                    if (!desktop)
-                      SafeArea(
-                        top: false,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: enter(settingsPill(), 0),
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              IgnorePointer(ignoring: busy, child: toolbar(ctx, desktop)),
+              SizedBox(
+                height: 2,
+                child: busy ? const LinearProgressIndicator() : null,
+              ),
+              Expanded(
+                child: IgnorePointer(
+                  ignoring: busy,
+                  child: AnimatedSwitcher(
+                    duration: reduced ? 60.ms : Ui.page,
+                    reverseDuration: reduced ? Duration.zero : 150.ms,
+                    transitionBuilder: (child, a) => FadeTransition(
+                      opacity: a,
+                      child: reduced
+                          ? child
+                          : SlideTransition(
+                              position:
+                                  Tween(
+                                    begin: const Offset(0, .065),
+                                    end: Offset.zero,
+                                  ).animate(
+                                    CurvedAnimation(
+                                      parent: a,
+                                      curve: Curves.easeOutBack,
+                                    ),
+                                  ),
+                              child: child,
+                            ),
+                    ),
+                    child: content,
+                  ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: enter(settingsPill(), 0),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

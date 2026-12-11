@@ -96,6 +96,7 @@ class School extends StatefulWidget {
 
 class SchoolState extends State<School> with WidgetsBindingObserver {
   late final Api api = widget.api ?? Api();
+  final workspaceKey = GlobalKey<ScaffoldState>();
   final messenger = GlobalKey<ScaffoldMessengerState>(),
       nav = GlobalKey<NavigatorState>();
   final code = TextEditingController(), message = TextEditingController();
@@ -415,6 +416,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   });
   void go(String p, {int? id, Data? data, String? back}) {
     if (busy && data == null && p == 'settings') return;
+    workspaceKey.currentState?.closeEndDrawer();
     fx(
       p == 'settings'
           ? 'open'

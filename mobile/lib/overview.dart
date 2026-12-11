@@ -30,20 +30,15 @@ extension Overview on SchoolState {
       )
       .length;
   Widget welcome(BuildContext ctx) {
-    final compact = MediaQuery.sizeOf(ctx).width < 620;
     final primary = FilledButton.icon(
       style: FilledButton.styleFrom(
         backgroundColor: gold,
         foregroundColor: navy,
       ),
-      onPressed: () => admin
-          ? go('account', back: 'accounts', data: {'role': 'student'})
-          : go('post', back: 'assign', data: {'audience': 'homework'}),
-      icon: Icon(
-        admin ? Icons.person_add_alt_1_outlined : Icons.add_rounded,
-        size: 20,
-      ),
-      label: Text(admin ? createUser : label('assign')),
+      onPressed: () =>
+          go('account', back: 'accounts', data: {'role': 'student'}),
+      icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
+      label: Text(createUser),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
@@ -51,12 +46,10 @@ extension Overview on SchoolState {
         color: blue,
         child: LayoutBuilder(
           builder: (context, c) {
-            final art = compact
-                ? min(176.0, c.maxWidth * .45)
-                : min(490.0, c.maxWidth * .48);
+            final art = min(admin ? 210.0 : 148.0, c.maxWidth * .39);
             return Stack(
               children: [
-                if (!compact || !ctx.bigText)
+                if (!ctx.bigText && c.maxWidth >= 335)
                   PositionedDirectional(
                     end: 0,
                     bottom: 0,
@@ -70,12 +63,7 @@ extension Overview on SchoolState {
                     ),
                   ),
                 Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(
-                    compact ? 18 : 30,
-                    compact ? 20 : 24,
-                    compact ? 18 : art + 8,
-                    compact ? 24 : 26,
-                  ),
+                  padding: EdgeInsetsDirectional.fromSTEB(20, 20, 18, 22),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -104,14 +92,20 @@ extension Overview on SchoolState {
                       Text(
                         "${tr('Welcome', 'أهلاً بك')}${ar ? '،' : ','} ${me['name']}",
                         style: TextStyle(
-                          fontSize: compact ? 23 : 29,
+                          fontSize: 23,
                           height: 1.45,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
                       ),
                       const SizedBox(height: 18),
-                      primary,
+                      if (admin)
+                        primary
+                      else
+                        Text(
+                          label(role),
+                          style: Ui.strong.copyWith(color: Colors.white),
+                        ),
                     ],
                   ),
                 ),
@@ -188,7 +182,7 @@ extension Overview on SchoolState {
         final width = bounds.maxWidth;
         final int cols = admin
             ? (width >= 702 && !ctx.bigText ? 4 : 2)
-            : (width >= 525 && !ctx.bigText ? 3 : 2);
+            : (width >= 335 && !ctx.bigText ? 3 : 1);
         final compact = ctx.bigText || (width - 14 * (cols - 1)) / cols < 216;
         return flow(
           [
@@ -235,7 +229,7 @@ extension Overview on SchoolState {
                 Icons.school_outlined,
                 0,
                 compact: compact,
-                onTap: settings,
+                onTap: () => workspaceKey.currentState?.openEndDrawer(),
               ),
               metric(
                 ctx,
@@ -258,7 +252,7 @@ extension Overview on SchoolState {
             ),
           ],
           columns: cols,
-          minWidth: ctx.bigText ? 220 : 135,
+          minWidth: ctx.bigText ? 220 : 100,
           equal: true,
           gap: 14,
         );
@@ -266,100 +260,118 @@ extension Overview on SchoolState {
     );
   }
 
-  String hint(String k) => switch (k) {
-    'accounts' => tr('Edit profiles and access', 'تعديل البيانات والصلاحيات'),
-    'staff' => tr('Share a staff-only notice', 'إشعار خاص بالهيئة التدريسية'),
-    'broadcast' => tr('Reach the whole school', 'النشر لجميع أفراد المدرسة'),
-    'schedule' => tr(
-      'Import CSV or edit lessons',
-      'استيراد CSV أو تعديل الحصص',
-    ),
-    'send' => tr('Start a private conversation', 'بدء محادثة خاصة'),
-    'history' => tr('Review and export records', 'مراجعة السجلات وتصديرها'),
-    'assign' => tr(
-      'Set instructions and a due date',
-      'تحديد التعليمات وموعد التسليم',
-    ),
-    'manage' => tr('Add or correct a score', 'إدخال الدرجات وتصحيحها'),
-    'attendance' => tr('Mark attendance by section', 'تسجيل حضور الشعبة'),
-    'grades' =>
-      rows('grades').isEmpty
-          ? tr('No assessments yet', 'لا توجد تقييمات بعد')
-          : "${rows('grades').first['name']} · \u2066${rows('grades').first['score']} / ${rows('grades').first['maximum']}\u2069",
-    'students' || 'messages' => tr('$unread unread', 'غير مقروءة · $unread'),
-    'announcements' || 'office' => tr(
-      "${posts(k).where((p) => !p['read']).length} unread",
-      "غير مقروءة · ${posts(k).where((p) => !p['read']).length}",
-    ),
-    'homework' => tr('$upcoming upcoming', 'واجبات قادمة · $upcoming'),
-    _ => '',
+  String tileTitle(String k) => switch (k) {
+    'assign' => label('homework'),
+    'manage' => label('grades'),
+    'students' || 'messages' || 'send' => tr('Messages', 'الرسائل'),
+    'attendance' => tr('Attendance', 'الحضور'),
+    'office' => tr('Admin notices', 'إعلانات الإدارة'),
+    'accounts' => tr('Accounts', 'الحسابات'),
+    'staff' => tr('Teacher notices', 'إعلانات المدرسين'),
+    'broadcast' => tr('School notices', 'إعلانات المدرسة'),
+    'schedule' => label('monthly'),
+    _ => label(k),
   };
-  Widget quick(BuildContext ctx, String key, int index) {
-    final icon = badge(
-      count(key),
-      Glyph(icons[key]!, [0, 3, 2, 1, 4, 5][index], size: 42),
-    );
-    final cue = Icon(
-      Icons.arrow_forward_ios_rounded,
-      size: 14,
-      color: ctx.colors.onSurfaceVariant,
-    );
-    final text = Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label(key), style: Ui.strong),
-        const SizedBox(height: 4),
-        Text(hint(key), style: ctx.meta),
-      ],
-    );
-    final vertical = MediaQuery.sizeOf(ctx).width < 660 || ctx.bigText;
+  String? tileDetail(String k) {
+    if (!student) return null;
+    if (k == 'grades' && rows('grades').isNotEmpty) {
+      final g = rows('grades').first;
+      return "${g['name']} · \u2066${g['score']} / ${g['maximum']}\u2069";
+    }
+    if (k == 'homework' && upcoming > 0) {
+      return tr('$upcoming upcoming', '$upcoming قادمة');
+    }
+    return null;
+  }
+
+  Widget quick(BuildContext ctx, String k, int i, double side) {
+    final detail = tileDetail(k);
+    final size = (side * .38).clamp(48.0, 78.0);
+    final tone = [0, 3, 2, 1, 4, 5][i];
     return enter(
-      Press(
-        reduced: reduced,
-        onTap: () => go(key),
-        child: Padding(
-          padding: EdgeInsets.all(vertical ? 14 : 18),
-          child: vertical
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [icon, cue],
+      Semantics(
+        button: true,
+        tooltip: label(k),
+        child: Press(
+          key: ValueKey('square-$k'),
+          reduced: reduced,
+          onTap: () => go(k),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: side - 2),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  badge(
+                    count(k),
+                    Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: ctx.tint(tone),
+                      ),
+                      child: Icon(
+                        icons[k],
+                        color: ctx.tone(tone),
+                        size: size * .61,
+                      ),
                     ),
-                    const SizedBox(height: 14),
-                    text,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    tileTitle(k),
+                    textAlign: TextAlign.center,
+                    style: Ui.strong.copyWith(fontSize: side >= 180 ? 17 : 15),
+                  ),
+                  if (student &&
+                      detail == null &&
+                      (k == 'messages' && rows('grades').isNotEmpty ||
+                          k == 'announcements' && upcoming > 0))
+                    SizedBox(
+                      height: 3 + MediaQuery.textScalerOf(ctx).scale(13) * 1.55,
+                    ),
+                  if (detail != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      detail,
+                      style: ctx.meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
                   ],
-                )
-              : Row(
-                  children: [
-                    icon,
-                    const SizedBox(width: 14),
-                    Expanded(child: text),
-                    const SizedBox(width: 6),
-                    cue,
-                  ],
-                ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
-      index + 1,
+      i + 1,
     );
   }
 
-  Widget actions(BuildContext ctx) => stackOf([
-    heading(tr('Quick actions', 'إجراءات سريعة')),
-    flow(
-      [
-        for (final (i, k) in cards.where((k) => k != 'catalog').indexed)
-          quick(ctx, k, i),
-      ],
-      columns: 2,
-      minWidth: ctx.bigText ? 232 : 134,
-      gap: 14,
-      equal: true,
-    ),
-  ], gap: 14);
+  Widget actions(BuildContext ctx) => LayoutBuilder(
+    builder: (c, b) {
+      const gap = 16.0;
+      final two = b.maxWidth >= 280 && (!ctx.bigText || b.maxWidth >= 370);
+      final side = two ? (b.maxWidth - gap) / 2 : min(224.0, b.maxWidth);
+      final buttons = cards.where((k) => k != 'catalog').toList();
+      return Center(
+        child: SizedBox(
+          width: two ? b.maxWidth : side,
+          child: flow(
+            [for (final (i, k) in buttons.indexed) quick(ctx, k, i, side)],
+            columns: two ? 2 : 1,
+            minWidth: 100,
+            gap: gap,
+            equal: true,
+          ),
+        ),
+      );
+    },
+  );
   Widget newsRow(BuildContext ctx, dynamic p, {bool hw = false}) => ListTile(
     contentPadding: EdgeInsets.zero,
     leading: Glyph(
@@ -579,96 +591,106 @@ extension Overview on SchoolState {
         ),
     ]),
   );
-  Widget twoColumns(Widget main, Widget support, {double threshold = 950}) =>
-      LayoutBuilder(
-        builder: (ctx, c) => c.maxWidth >= threshold && !ctx.bigText
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 19, child: main),
-                  const SizedBox(width: 24),
-                  Expanded(flex: 10, child: support),
-                ],
-              )
-            : stackOf([main, support], gap: 20),
-      );
-  List<Widget> dashboard(BuildContext ctx) {
-    if (student) {
-      return [
-        tomorrow(ctx),
-        const SizedBox(height: 24),
-        actions(ctx),
-        const SizedBox(height: 16),
-        Semantics(
-          enabled: false,
-          button: true,
-          child: Panel(
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 14,
-              runSpacing: 12,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Glyph(Icons.auto_awesome_outlined, 3),
-                    const SizedBox(width: 14),
-                    Flexible(
-                      child: Text(
-                        tr('AI Assistant', 'المساعد الذكي'),
-                        style: Ui.title,
-                      ),
-                    ),
-                  ],
-                ),
-                Tag(tr('Coming soon', 'قريباً'), 3),
-              ],
-            ),
-            color: ctx.tint(3),
-          ),
-        ),
-      ];
-    }
-    return [
-      enter(welcome(ctx), 0),
-      const SizedBox(height: 20),
-      enter(metrics(ctx), 1),
-      const SizedBox(height: 24),
-      twoColumns(
-        stackOf([actions(ctx), recent(ctx, hw: teacher)], gap: 24),
+  List<Widget> sideUpdates(BuildContext ctx) => [
+    if (admin) ...[scheduleStatus(ctx), activity(ctx)],
+    if (teacher) ...[
+      Panel(
         stackOf([
-          if (admin) ...[
-            scheduleStatus(ctx),
-            activity(ctx),
-          ] else ...[
-            Panel(
-              stackOf([
-                heading(label('assignments')),
-                if (rows('assignments').isEmpty) blank(label('empty')),
-                for (final a in rows('assignments'))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Glyph(Icons.school_outlined, 1),
-                    title: Text(name('subjects', a['subject_id'])),
-                    subtitle: Text(section(a['section_id'])),
-                  ),
-              ]),
+          heading(label('assignments')),
+          if (rows('assignments').isEmpty) blank(label('empty')),
+          for (final a in rows('assignments'))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Glyph(Icons.school_outlined, 1),
+              title: Text(name('subjects', a['subject_id'])),
+              subtitle: Text(section(a['section_id'])),
             ),
-            recent(ctx),
-          ],
-        ], gap: 20),
+        ]),
       ),
-    ];
-  }
+      recent(ctx),
+    ],
+  ];
 
-  Widget lesson(BuildContext ctx, dynamic l) {
+  Widget assistantTile(BuildContext ctx, double width) => Semantics(
+    enabled: false,
+    button: true,
+    child: Panel(
+      ConstrainedBox(
+        constraints: BoxConstraints(minHeight: (width - 16) / 2 - 42),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.auto_awesome_rounded, size: 40, color: ctx.tone(3)),
+            const SizedBox(height: 10),
+            Text(
+              tr('AI Assistant', 'المساعد الذكي'),
+              style: Ui.title,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Tag(tr('Coming soon', 'قريباً'), 3),
+          ],
+        ),
+      ),
+      color: ctx.tint(3),
+    ),
+  );
+
+  List<Widget> dashboard(BuildContext ctx) => [
+    LayoutBuilder(
+      builder: (c, b) {
+        final wide = b.maxWidth >= 700 && !ctx.bigText;
+        final width = wide
+            ? min(406.0, b.maxWidth * .43)
+            : min(420.0, b.maxWidth);
+        final grid = SizedBox(
+          width: width,
+          child: stackOf([
+            actions(ctx),
+            if (student) assistantTile(ctx, width),
+          ]),
+        );
+        final lead = student
+            ? tomorrow(
+                ctx,
+                rowPadding: wide
+                    ? max(6.0, 6 + (width * 1.5 + 8 - 442) / 14)
+                    : 6,
+              )
+            : enter(welcome(ctx), 0);
+        final summaries = [
+          if (!student) ...[enter(metrics(ctx), 1), recent(ctx, hw: teacher)],
+        ];
+        if (!wide)
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: stackOf([
+                lead,
+                Center(child: grid),
+                ...summaries,
+              ], gap: 20),
+            ),
+          );
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: stackOf([lead, ...summaries], gap: 18)),
+            const SizedBox(width: 28),
+            grid,
+          ],
+        );
+      },
+    ),
+  ];
+
+  Widget lesson(BuildContext ctx, dynamic l, double rowPadding) {
     final time = [
       l['start_time'],
       l['end_time'],
     ].whereType<String>().map((s) => s.substring(0, 5)).join(' – ');
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: rowPadding),
       child: Row(
         children: [
           Container(
@@ -721,12 +743,12 @@ extension Overview on SchoolState {
     );
   }
 
-  Widget tomorrow(BuildContext ctx) {
+  Widget tomorrow(BuildContext ctx, {double rowPadding = 6}) {
     final calendar = state['calendar'], lessons = rows('lessons');
     Widget column(Iterable list) => stackOf([
       for (final (i, l) in list.indexed) ...[
         if (i != 0) const Divider(),
-        lesson(ctx, l),
+        lesson(ctx, l, rowPadding),
       ],
     ], gap: 0);
     return Panel(

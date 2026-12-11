@@ -251,33 +251,42 @@ void main() {
             });
             await t.pumpAndSettle();
             expect(s.reduced, isTrue);
-            if (role == 'admin' && width >= 768) {
-              final centers =
-                  [
-                    Icons.school_outlined,
-                    Icons.groups_2_outlined,
-                    Icons.fact_check_outlined,
-                    Icons.mark_chat_unread_outlined,
-                  ].map(
-                    (icon) => t
-                        .getCenter(
-                          find
-                              .descendant(
-                                of: find.byType(IntrinsicHeight),
-                                matching: find.byIcon(icon),
-                              )
-                              .first,
-                        )
-                        .dy,
-                  );
+            final boxes = s.cards
+                .where((k) => k != 'catalog')
+                .map((k) => t.getRect(find.byKey(ValueKey('square-$k'))))
+                .toList();
+            expect(boxes[0].top, boxes[1].top);
+            expect(boxes[2].top, greaterThan(boxes[0].top));
+            expect(
+              boxes[0].left,
+              lang == 'ar'
+                  ? greaterThan(boxes[1].left)
+                  : lessThan(boxes[1].left),
+            );
+            for (final box in boxes) {
               expect(
-                centers.toSet(),
-                hasLength(1),
-                reason: 'Keep all four summary tiles in the same row',
+                box.height,
+                closeTo(box.width, 2),
+                reason: 'Square actions $role',
               );
-              if (width == 1105 && theme == 'dark' && lang == 'en') {
-                await capture('admin-1105-en-dark');
-              }
+            }
+            if (role == 'admin' &&
+                width == 1105 &&
+                theme == 'dark' &&
+                lang == 'en') {
+              await capture('admin-1105-en-dark');
+            }
+            if (role == 'teacher' &&
+                width == 1440 &&
+                theme == 'dark' &&
+                lang == 'en') {
+              await capture('teacher-desktop');
+            }
+            if (role == 'student' &&
+                width == 1440 &&
+                theme == 'light' &&
+                lang == 'en') {
+              await capture('student-desktop');
             }
             expect(t.takeException(), isNull, reason: role);
             if (role == 'admin' &&
@@ -299,6 +308,62 @@ void main() {
                     theme == 'dark')) {
               await capture('$role-$width-$lang-$theme');
             }
+            expect(find.byType(Drawer), findsNothing);
+            await t.tap(find.byIcon(Icons.menu_rounded));
+            await t.pumpAndSettle();
+            expect(s.workspaceKey.currentState!.isDrawerOpen, isTrue);
+            final navBox = t.getRect(find.byType(Drawer));
+            expect(
+              lang == 'ar' ? width - navBox.right : navBox.left,
+              closeTo(0, 1),
+            );
+            if (width == 390 &&
+                role == 'teacher' &&
+                lang == 'ar' &&
+                theme == 'light') {
+              await capture('navigation');
+            }
+            await t.tap(find.byIcon(Icons.close_rounded));
+            await t.pumpAndSettle();
+            await t.tap(find.byIcon(Icons.notifications_none_rounded));
+            await t.pumpAndSettle();
+            expect(s.workspaceKey.currentState!.isEndDrawerOpen, isTrue);
+            final side = t.getRect(find.byType(Drawer));
+            expect(
+              lang == 'ar' ? side.left : width - side.right,
+              closeTo(0, 1),
+            );
+            if (width == 1105 &&
+                role == 'admin' &&
+                lang == 'en' &&
+                theme == 'dark') {
+              await capture('updates');
+            }
+            await t.tap(find.byIcon(Icons.close_rounded));
+            await t.pumpAndSettle();
+            if (width == 390 && role == 'admin' && theme == 'light') {
+              for (final left in [true, false]) {
+                await t.dragFrom(
+                  Offset(left ? 2 : 388, 370),
+                  Offset(left ? 300 : -300, 0),
+                );
+                await t.pumpAndSettle();
+                expect(
+                  left == (lang == 'en')
+                      ? s.workspaceKey.currentState!.isDrawerOpen
+                      : s.workspaceKey.currentState!.isEndDrawerOpen,
+                  isTrue,
+                );
+                await t.tap(find.byIcon(Icons.close_rounded));
+                await t.pumpAndSettle();
+              }
+            }
+            final firstButton = find.byKey(ValueKey('square-${s.cards.first}'));
+            await t.ensureVisible(firstButton);
+            await t.pumpAndSettle();
+            await t.tap(firstButton);
+            await t.pumpAndSettle();
+            expect(s.page, s.cards.first);
             for (final p in [
               ...s.cards,
               'settings',
