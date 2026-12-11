@@ -1,0 +1,9 @@
+node_modules/
+.env
+.pg*/
+releases.json
+*.log
+.DS_Store
+*.jks
+key.properties
+Baghdadia-source.zip
