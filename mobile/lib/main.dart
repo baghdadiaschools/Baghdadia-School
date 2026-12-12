@@ -21,6 +21,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:video_player/video_player.dart';
 part 'school.dart';
+part 'startup.dart';
 part 'scanner.dart';
 part 'design.dart';
 part 'motion.dart';
@@ -98,7 +99,8 @@ class Api {
 
 class School extends StatefulWidget {
   final Api? api;
-  const School({super.key, this.api});
+  final VideoPlayerController Function()? introPlayer;
+  const School({super.key, this.api, this.introPlayer});
   @override
   State<School> createState() => SchoolState();
 }
@@ -115,14 +117,14 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   int? selected, peer;
   bool busy = false,
       starting = true,
-      playing = false,
+      styleReady = false,
       offline = false,
       reduced = false,
       expanded = true,
       polling = false;
   int monthOffset = 0;
   Timer? timer;
-  VideoPlayerController? video;
+  final _introDone = Completer<void>();
   List chat = [], records = [];
   int lastMessage = -1;
   DateTime lastSound = DateTime(2000);
@@ -166,7 +168,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     dock.dispose();
     settingsRevision.dispose();
     timer?.cancel();
-    video?.dispose();
+    if (!_introDone.isCompleted) _introDone.complete();
     message.dispose();
     code.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -189,57 +191,31 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     if (settingsOpen) settingsRevision.value++;
   }
 
-  Future<void> intro() async {
-    if (widget.api != null) return;
-    final v = video = VideoPlayerController.asset(
-      'assets/intro.mp4',
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
-    try {
-      await v.initialize();
-      if (!mounted || !starting) return;
-      final done = Completer<void>();
-      v.addListener(() {
-        if ((v.value.isCompleted || v.value.hasError) && !done.isCompleted) {
-          done.complete();
-        }
-      });
-      await v.setVolume(0);
-      await v.play();
-      if (!mounted || !starting) return;
-      update(() => playing = true);
-      await done.future;
-    } catch (_) {
-      update(() => playing = false);
-      await Future.delayed(900.ms);
-    }
-    update(() => playing = false);
-  }
-
   Future<void> boot() async {
-    final clip = intro().timeout(
-      5.seconds,
-      onTimeout: () {
-        update(() => playing = false);
-      },
-    );
     await restore();
-    await clip;
+    await _introDone.future;
     if (!mounted) return;
     update(() => starting = false);
-    final ended = video;
-    video = null;
-    Future.delayed(450.ms, () => ended?.dispose());
     timer = Timer.periodic(8.seconds, (_) => poll());
   }
 
-  Future<void> restore() async {
+  Future<void> _readStartupStyle() async {
     try {
-      await api.init().timeout(5.seconds);
       if (widget.api == null) {
         final p = await vault.read(key: 'style').timeout(3.seconds);
         if (p != null) prefs = jsonDecode(p);
       }
+    } catch (_) {
+      // A missing or unavailable local style must not prevent session restore.
+    } finally {
+      update(() => styleReady = true);
+    }
+  }
+
+  Future<void> restore() async {
+    try {
+      await Future.wait([api.init().timeout(5.seconds), _readStartupStyle()]);
+      if (!mounted) return;
       if (api.token.isNotEmpty) await sync();
       offline = false;
     } catch (e) {
@@ -526,19 +502,20 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       themeAnimationDuration: reduced ? Duration.zero : 420.ms,
       home: Builder(
         builder: (ctx) => AnimatedSwitcher(
-          duration: reduced ? 60.ms : 360.ms,
+          duration: reduced ? Duration.zero : 300.ms,
+          switchInCurve: Curves.easeInOut,
+          transitionBuilder: _startupTransition,
           child: starting
-              ? Scaffold(
+              ? StartupIntro(
                   key: const ValueKey('intro'),
-                  backgroundColor: logoBlue,
-                  body: Center(
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: playing && video != null
-                          ? VideoPlayer(video!)
-                          : Image.asset('assets/logo.png'),
-                    ),
-                  ),
+                  ready: styleReady,
+                  reduced:
+                      reduced ||
+                      (widget.api != null && widget.introPlayer == null),
+                  createPlayer: widget.introPlayer,
+                  onDone: () {
+                    if (!_introDone.isCompleted) _introDone.complete();
+                  },
                 )
               : state.isEmpty
               ? loginView(ctx)

@@ -707,7 +707,7 @@ extension Workspace on SchoolState {
       constraints: const BoxConstraints(maxWidth: 460),
       child: FramedPanel(
         stackOf([
-          if (!large) Center(child: brandLogo(72)),
+          if (!large) Center(child: brandLogo(72, useOriginal: true)),
           Text(
             school,
             style: Ui.strong.copyWith(color: ctx.colors.primary),
@@ -814,7 +814,7 @@ extension Workspace on SchoolState {
               if (large)
                 Expanded(
                   child: Container(
-                    color: blue,
+                    color: startupBlue,
                     child: Stack(
                       children: [
                         Align(
@@ -822,7 +822,7 @@ extension Workspace on SchoolState {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Image.asset('assets/logo.png', width: 160),
+                              Image.asset('assets/intro-logo.png', width: 160),
                               Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: Text(
@@ -854,7 +854,8 @@ extension Workspace on SchoolState {
                 child: Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(20),
-                    child: enter(loginPanel, 0),
+                    // The page already fades in over the held emblem.
+                    child: loginPanel,
                   ),
                 ),
               ),

@@ -374,13 +374,13 @@ Widget heading(String title, {Widget? trailing}) => Wrap(
     ?trailing,
   ],
 );
-Widget brandLogo(double size) => ClipOval(
+Widget brandLogo(double size, {bool useOriginal = false}) => ClipOval(
   child: ColoredBox(
-    color: logoBlue,
+    color: useOriginal ? startupBlue : logoBlue,
     child: Padding(
       padding: EdgeInsets.all(size * .06),
       child: Image.asset(
-        'assets/logo.png',
+        useOriginal ? 'assets/intro-logo.png' : 'assets/logo.png',
         width: size * .88,
         height: size * .88,
       ),

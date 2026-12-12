@@ -93,6 +93,10 @@ flutter build apk --release --dart-define=API_URL=https://school-api.example.org
 
 For iOS configure provisioning and signing in Xcode on macOS. Run `flutter build ipa --release --dart-define=API_URL=https://school-api.example.org` and validate the archive in Organizer. No deployment, production signing or store submission is included.
 
+## Startup video
+
+The supplied `Reach.mp4` is bundled unchanged as `mobile/assets/intro.mp4` (1080 × 1080, 60 fps, 3.2 seconds). The app plays it once, muted, while restoring the session. Reduced motion, interruption or playback failure uses `mobile/assets/intro-logo.png`. The launch backgrounds use the same blue on web, Android and iOS. To reimport, copy the original MP4 over that asset and rebuild Flutter. Run `flutter test test/startup_test.dart` inside `mobile` to check the handoff.
+
 ## Operational defaults
 
 - On the sign-in page, scan the entire QR including the white margin. If the camera struggles to focus, choose the saved PNG using **Choose QR image** (اختيار صورة الرمز), or type the text below the QR. Keep the image private. Anyone with a copy can sign in.
