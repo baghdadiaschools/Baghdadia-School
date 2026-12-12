@@ -795,7 +795,7 @@ extension Workspace on SchoolState {
             Text(problem, style: TextStyle(color: ctx.colors.error)),
           Magnetic(
             child: TextButton.icon(
-              onPressed: () => update(() => prefs['lang'] = ar ? 'en' : 'ar'),
+              onPressed: () => update(() => loginArabic = !loginArabic),
               icon: const Icon(PhosphorIconsBold.translate),
               label: Text(ar ? 'English' : 'العربية'),
             ),

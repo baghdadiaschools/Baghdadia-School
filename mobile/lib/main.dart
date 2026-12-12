@@ -131,7 +131,9 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   bool get admin => role == 'admin';
   bool get student => role == 'student';
   bool get teacher => role == 'teacher';
-  bool get ar => prefs['lang'] != 'en';
+  // A signed-out device can still have the previous account's cached style.
+  bool loginArabic = true;
+  bool get ar => state.isEmpty ? loginArabic : prefs['lang'] != 'en';
   String tr(String en, String arabic) => ar ? arabic : en;
   String get school => tr(schoolEn, schoolAr);
   String label(String key) => labels[key]?[ar ? 1 : 0] ?? key;
@@ -253,6 +255,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
 
   Future<void> clear() async {
     api.token = '';
+    loginArabic = true;
     state = {};
     draft = {};
     filters = {};

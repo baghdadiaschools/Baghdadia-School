@@ -72,6 +72,42 @@ class TestApi extends Api {
 }
 
 void main() {
+  testWidgets('Arabic sign-in stays independent of saved account language', (
+    t,
+  ) async {
+    final api = TestApi('admin')..preferences = {'lang': 'en'};
+    await t.pumpWidget(School(api: api));
+    await t.pumpAndSettle();
+    final s = t.state<SchoolState>(find.byType(School));
+    final login = find.byKey(const ValueKey('login'));
+    expect(s.ar, isFalse);
+    await s.clear();
+    await t.pumpAndSettle();
+    expect(find.text('مرحباً بعودتك'), findsOneWidget);
+    expect(Directionality.of(t.element(login)), TextDirection.rtl);
+    await t.ensureVisible(find.text('English'));
+    await t.tap(find.text('English'));
+    await t.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(Directionality.of(t.element(login)), TextDirection.ltr);
+    await s.restore();
+    await t.pumpAndSettle();
+    expect(s.ar, isFalse);
+    await s.clear();
+    await t.pumpAndSettle();
+    expect(find.text('مرحباً بعودتك'), findsOneWidget);
+    expect(api.actions, isNot(contains('prefs')));
+    expect(api.preferences['lang'], 'en');
+    api.preferences = {};
+    await s.restore();
+    await t.pumpAndSettle();
+    expect(
+      Directionality.of(t.element(find.byType(SettingsPill))),
+      TextDirection.rtl,
+    );
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   test('CSV preserves text, quotes commas and protects formulas', () {
     final csv = attendanceCsv([
       {
