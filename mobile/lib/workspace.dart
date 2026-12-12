@@ -1104,8 +1104,8 @@ extension Preferences on SchoolState {
                 children: [
                   Text(
                     tr(
-                      'Pull down to refresh. For login or device transfers contact school administration. Keep your QR private.',
-                      'اسحب للأسفل للتحديث. للدخول أو نقل الجهاز راجع إدارة المدرسة. حافظ على سرية رمزك.',
+                      'Pull down to refresh. Use the same code or QR on any number of devices. Sign out on each shared device. Keep your code private.',
+                      'اسحب للأسفل للتحديث. استخدم رمز الدخول نفسه أو رمز QR على أي عدد من الأجهزة. سجّل الخروج من كل جهاز مشترك وحافظ على سرية رمزك.',
                     ),
                   ),
                   const Text('Al-Baghdadia · 1.0.0'),

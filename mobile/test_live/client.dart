@@ -12,6 +12,11 @@ void main() {
     api.token = login['session'];
     final s = await api.call('state');
     expect(s['me']['role'], 'admin');
+    final other = Api()..device = 'b' * 64;
+    other.token = (await other.call('login', {
+      'code': Platform.environment['SCHOOL_TEST_CODE'],
+    }))['session'];
+    expect((await other.call('state'))['me']['id'], s['me']['id']);
     final day = s['tomorrow'];
     final records = (await api.call('history', {
       'from': day,
@@ -42,5 +47,7 @@ void main() {
       expect(prefs['sound'], isTrue);
     }
     await api.call('logout');
+    expect((await other.call('state'))['me']['id'], s['me']['id']);
+    await other.call('logout');
   });
 }

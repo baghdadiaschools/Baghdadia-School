@@ -17,8 +17,13 @@ export async function prepareWebsite() {
   delete process.env.INITIAL_ADMIN_CODE;
   if (process.env.RENDER === "true") app.set("trust proxy", 1);
   app.get("/healthz", async (_req, res) => {
-    await pool.query("select 1 from migrations where version=1");
-    res.set("Cache-Control", "no-store").json({ ready: true });
+    const { rowCount } = await pool.query(
+      "select 1 from migrations where version=2",
+    );
+    res
+      .status(rowCount ? 200 : 503)
+      .set("Cache-Control", "no-store")
+      .json({ ready: !!rowCount });
   });
   app.get("/qr-reader.js", (_req, res) => res.sendFile(resolve("jsqr")));
   app.get("/qr-reader-license.txt", (_req, res) =>

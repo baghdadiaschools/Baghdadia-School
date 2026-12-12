@@ -76,15 +76,31 @@ async function issue(custom) {
   return { code, lookup: digest("code" + code), hash: await hash(code) };
 }
 export async function migrate() {
-  await pool.query(
-    "create table if not exists migrations(version int primary key)",
-  );
-  if (!(await pool.query("select 1 from migrations where version=1")).rowCount)
-    await pool.query(
-      "begin;" +
-        readFileSync(new URL("001.sql", import.meta.url), "utf8") +
-        "insert into migrations values(1);commit",
+  const db = await pool.connect();
+  try {
+    await db.query("begin");
+    await db.query("select pg_advisory_xact_lock(987322)");
+    await db.query(
+      "create table if not exists migrations(version int primary key)",
     );
+    for (const version of [1, 2]) {
+      const applied = await db.query(
+        "select 1 from migrations where version=$1",
+        [version],
+      );
+      if (applied.rowCount) continue;
+      await db.query(
+        readFileSync(new URL(`00${version}.sql`, import.meta.url), "utf8"),
+      );
+      await db.query("insert into migrations values($1)", [version]);
+    }
+    await db.query("commit");
+  } catch (error) {
+    await db.query("rollback");
+    throw error;
+  } finally {
+    db.release();
+  }
 }
 export async function bootstrap(name, id, generated) {
   const c = generated
@@ -204,30 +220,28 @@ app.post("/api/:action", async (req, res) => {
           "credentials",
           401,
         );
+        // Retire expired or logged-out devices without affecting other logins.
         await q(
-          "insert into devices(uid,proof) values($1,$2) on conflict do nothing",
+          `delete from devices d where d.uid=$1 and not exists
+            (select 1 from sessions s where s.uid=d.uid and s.proof=d.proof and s.expires>now())`,
+          u.id,
+        );
+        await q(
+          "insert into devices(uid,proof) values($1,$2) on conflict (uid,proof) do nothing",
           u.id,
           proof,
-        );
-        check(
-          await one(
-            "select from devices where uid=$1 and proof=$2",
-            u.id,
-            proof,
-          ),
-          "device",
-          403,
         );
         await q(
           "update attempts set n=greatest(n-1,0) where key=$1",
           digest(req.ip),
         );
         const session = random();
-        await q("delete from sessions where uid=$1", u.id);
         await q(
-          "insert into sessions(token,uid) values($1,$2)",
+          `insert into sessions(token,uid,proof) values($1,$2,$3)
+           on conflict (uid,proof) do update set token=excluded.token, expires=excluded.expires`,
           digest("session" + session),
           u.id,
+          proof,
         );
         return { session };
       }
@@ -245,7 +259,11 @@ app.post("/api/:action", async (req, res) => {
       )
         await q("select pg_advisory_xact_lock(987321)");
       const me = await one(
-        "select a.id,name,school_id,role,section_id,prefs,enrolled from accounts a join devices d on d.uid=a.id join sessions s on s.uid=a.id where s.token=$1 and proof=$2 and active and not deleted and expires>now() for share of a,d,s",
+        `select a.id,name,school_id,role,section_id,prefs,d.enrolled
+           from accounts a join devices d on d.uid=a.id
+           join sessions s on s.uid=d.uid and s.proof=d.proof
+          where s.token=$1 and s.proof=$2 and active and not deleted and expires>now()
+          for share of a,d,s`,
         token,
         proof,
       );
@@ -391,7 +409,9 @@ app.post("/api/:action", async (req, res) => {
               order by l.id desc limit 5`,
           );
           state.accounts = await q(
-            "select id,name,role,school_id,section_id,active,enrolled from accounts left join devices on uid=id where not deleted order by name",
+            `select a.id,name,role,school_id,section_id,active,count(s.token)::int as device_count
+               from accounts a left join sessions s on s.uid=a.id and s.expires>now()
+              where not deleted group by a.id order by name`,
           );
           state.calendar = await q("select * from calendar order by day");
           state.schedules = await q(

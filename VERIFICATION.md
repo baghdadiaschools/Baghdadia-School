@@ -51,7 +51,7 @@ The server suite creates a disposable PostgreSQL cluster on loopback port 25336,
 | Requested workflow | Evidence |
 |---|---|
 | 1–2. Issue and use credentials | Passed API creation, software QR encode/decode and manual login with the same issued code. Physical scanning and credential PNG download remain untested. |
-| 3–4. Enrollment and transfer | Passed second-device rejection after logout, administrator reset, old session rejection and enrollment with a new secret. |
+| 3–4. Multiple devices | Passed concurrent QR and manual login, eight independent client sessions on one student account, single-device logout, repeat login, session proof isolation, roster counts, and sign-out across all devices. Verified two Flutter HTTP clients on one admin account and code replacement across two teacher clients. The version 1 upgrade preserved an existing session. These tests used local PostgreSQL and simulated devices. |
 | 5. Tomorrow | Passed CSV preview, invalid slot rejection, publication, correct teacher and seven slots, other-section isolation and calendar holiday override. The Flutter manual editor test applied and corrected a row with Arabic digits. |
 | 6. Homework | Passed section isolation, personal completion, invalid file rejection, authorized download and unauthorized denial. |
 | 7. Grades | Passed score validation, teacher entry and correction, student visibility and cross-section denial. |

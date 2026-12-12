@@ -1,11 +1,11 @@
 import EmbeddedPostgres from "embedded-postgres";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import QR from "qrcode";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import { execFileSync, spawn } from "node:child_process";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 const ctl = (...args) =>
   execFileSync(
     "node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe",
@@ -42,11 +42,32 @@ if (windows)
 else await pg.start();
 const server = app.listen(0, "127.0.0.1");
 try {
+  if (!process.argv.includes("--web")) {
+    // Exercise an in-place upgrade with an already signed-in user.
+    const device = secret(),
+      token = secret();
+    const digest = (value) =>
+      createHmac("sha256", process.env.PEPPER).update(value).digest("hex");
+    await pool.query(readFileSync("001.sql", "utf8"));
+    await pool.query(`create table migrations(version int primary key);
+      insert into migrations values(1);
+      insert into accounts(id,name,school_id,role) values(-1,'Existing','old','admin')`);
+    await pool.query("insert into devices(uid,proof) values(-1,$1)", [
+      digest("device" + device),
+    ]);
+    await pool.query("insert into sessions(uid,token) values(-1,$1)", [
+      digest("session" + token),
+    ]);
+    await migrate();
+    assert.equal((await client(device, token)("state")).me.id, -1);
+    await pool.query(
+      "delete from devices where uid=-1;delete from accounts where id=-1",
+    );
+    console.log("PASS version 1 upgrade preserves signed-in devices");
+  }
   await migrate();
   await migrate();
-  function client() {
-    const device = secret();
-    let session = "";
+  function client(device = secret(), session = "") {
     const call = async (action, body = {}, error) => {
       const r = await fetch(
         "http://127.0.0.1:" + server.address().port + "/api/" + action,
@@ -122,15 +143,35 @@ try {
   await x("login", { code: outsider.code });
   const png = PNG.sync.read(await QR.toBuffer(kid.code, { scale: 8 }));
   const scan = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
-  await s("login", { code: scan.data });
+  const [first] = await Promise.all([
+    s("login", { code: scan.data }),
+    s2("login", { code: kid.code }),
+  ]);
+  const more = Array.from({ length: 6 }, () => client());
+  for (const phone of more) await phone("login", { code: kid.code });
+  const deviceCount = async () => {
+    const rows = (await a("state")).accounts.filter((row) => row.id === kid.id);
+    assert.equal(rows.length, 1);
+    return rows[0].device_count;
+  };
+  assert.equal(await deviceCount(), 8);
+  for (const phone of [s, s2, ...more])
+    assert.equal((await phone("state")).me.id, kid.id);
+  await client(secret(), first.session)("state", {}, "session");
   await s("logout");
-  await s2("login", { code: kid.code }, "device");
-  await s("login", { code: kid.code });
-  await a("reset", { id: kid.id });
   await s("state", {}, "session");
+  await s2("state");
+  assert.equal(await deviceCount(), 7);
+  await s("login", { code: kid.code });
+  await s("login", { code: kid.code });
+  assert.equal(await deviceCount(), 8);
+  await s2("state");
+  await a("reset", { id: kid.id });
+  for (const phone of [s, s2, ...more]) await phone("state", {}, "session");
+  assert.equal(await deviceCount(), 0);
   await s2("login", { code: kid.code });
   console.log(
-    "PASS accounts, QR roundtrip, logout, device binding, reset and revocation",
+    "PASS 8 devices, concurrent QR and manual login, session binding, independent logout, admin reset",
   );
   const { tomorrow: day } = await s2("state");
   await a("catalog", { kind: "calendar", day, school: true, name: "Open" });
@@ -310,17 +351,25 @@ try {
   console.log(
     "PASS admin-only attendance coverage and restricted activity fields",
   );
+  await s("login", { code: kid.code });
   await a("disable", { id: kid.id });
+  await s("state", {}, "session");
   await s2("state", {}, "session");
   await a("activate", { id: kid.id });
   await s2("login", { code: kid.code });
+  await s("login", { code: kid.code });
   await a("delete", { id: kid.id, confirm: true });
+  await s("state", {}, "session");
   await s2("state", {}, "session");
   await s2("login", { code: kid.code }, "credentials");
   await a("withdraw", { id: priv.id });
   await t("file", { id: priv.files[0].id }, "forbidden");
   await a("reissue", { id: tom.id, code: "weak" }, "weak");
+  const t2 = client();
+  await t2("login", { code: tom.code });
+  await t("state");
   const changed = await a("reissue", { id: tom.id });
+  await t2("state", {}, "session");
   await t("state", {}, "session");
   await t("login", { code: tom.code }, "credentials");
   await t("login", { code: changed.code });

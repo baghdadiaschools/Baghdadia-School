@@ -552,7 +552,7 @@ extension Overview on SchoolState {
     'activate' => tr('Account activated', 'تفعيل حساب'),
     'disable' => tr('Account disabled', 'تعطيل حساب'),
     'delete' => tr('Account deleted', 'حذف حساب'),
-    'reset' => tr('Device reset', 'إلغاء ربط جهاز'),
+    'reset' => tr('All devices signed out', 'تسجيل الخروج من جميع الأجهزة'),
     'reissue' => tr('Login code replaced', 'تجديد رمز دخول'),
     'attendance' => tr('Attendance updated', 'تحديث الحضور'),
     'grade' => tr('Grade saved', 'حفظ درجة'),

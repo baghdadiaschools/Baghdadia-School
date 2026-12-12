@@ -49,8 +49,8 @@ const labels = <String, List<String>>{
   'status': ["Status", "الحالة"],
   'active': ["Active", "نشط"],
   'disabled': ["Disabled", "معطّل"],
-  'enrolled': ["Enrolled", "مسجل"],
-  'reset': ["Reset device", "إلغاء ربط الجهاز"],
+  'enrolled': ["This device", "هذا الجهاز"],
+  'reset': ["Sign out all devices", "تسجيل الخروج من جميع الأجهزة"],
   'disable': ["Disable", "تعطيل"],
   'activate': ["Activate", "تفعيل"],
   'delete': ["Delete", "حذف"],
@@ -113,10 +113,6 @@ const labels = <String, List<String>>{
   'credentials': [
     "Invalid login code or inactive account",
     "رمز غير صالح أو حساب غير نشط",
-  ],
-  'device': [
-    "Another device is enrolled. Contact school administration.",
-    "الحساب مرتبط بجهاز آخر. راجع إدارة المدرسة.",
   ],
   'limit': [
     "Too many attempts. Try again in five minutes.",

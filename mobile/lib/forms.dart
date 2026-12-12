@@ -438,8 +438,10 @@ extension Forms on SchoolState {
                       ),
                 children: [
                   if (a['section_id'] != null) Text(section(a['section_id'])),
-                  if (a['enrolled'] != null)
-                    Text(date(a['enrolled'], time: true)),
+                  if (a['device_count'] != null)
+                    Text(
+                      "${tr('Signed-in devices', 'الأجهزة المتصلة')} · ${a['device_count']}",
+                    ),
                   Wrap(
                     alignment: WrapAlignment.center,
                     children: [

@@ -22,9 +22,12 @@ For teachers open توزيع المدرسين / Teacher assignments under School
 
 Search by name or ID and filter by role or status. Expand an account for actions.
 
-- Reset device revokes enrollment and sessions. The next successful login enrolls the new phone. Verify the owner first. If a phone or code is lost, replace the code too.
-- Logout alone keeps the device enrolled. Editing an account ends existing sessions. Disabling blocks login immediately. Reactivation keeps the existing device binding.
+- Students, teachers and administrators can use the same code or QR on unlimited devices. Signed-in devices counts unexpired sessions, including browser profiles. Logout affects only the current device.
+- **Sign out all devices** ends all sessions. The current code still works. If a phone or card is lost, use **Replace code and QR** to end all sessions and invalidate the old code.
+- Editing an account ends existing sessions. Disabling also blocks login until reactivation.
 - Delete requires confirmation, permanently blocks login and preserves historical records. The last active administrator is protected.
+
+يمكن للطالب والمدرّس والمدير تسجيل الدخول بالرمز نفسه على أي عدد من الأجهزة. تسجيل الخروج يخصّ الجهاز الحالي فقط. لإنهاء كل الجلسات اختر **تسجيل الخروج من جميع الأجهزة**. يبقى الرمز صالحاً. إذا فُقد الهاتف أو الرمز، اختر **إعادة إصدار الرمز وQR** لإنهاء الجلسات وإبطال الرمز القديم.
 
 ## Publish a monthly schedule
 
