@@ -187,6 +187,10 @@ Future<void> fonts() async {
     arabic.addFont(rootBundle.load('fonts/Tajawal-$weight.ttf'));
   }
   await arabic.load();
+  await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
+        rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
+      ))
+      .load();
   for (final font in {
     'Nunito': 'Nunito.ttf',
     'MaterialIcons': 'MaterialIcons-Regular.otf',
@@ -476,7 +480,11 @@ void main() {
     await t.pumpAndSettle();
     expect(opacity('reveal-assign'), 1);
     expect(opacity('recent'), 0);
-    final badge = find.byType(GlassSettings);
+    final badge = find.byType(GlassShortcuts);
+    expect(
+      find.descendant(of: badge, matching: find.byType(TextButton)),
+      findsNWidgets(2),
+    );
     final rect = t.getRect(badge);
     expect(rect.width, inInclusiveRange(140, 170));
     expect(rect.height, inInclusiveRange(48, 56));
@@ -520,10 +528,29 @@ void main() {
     scroll.jumpTo(scroll.maxScrollExtent);
     await t.pump();
     expect(opacity('recent'), 1);
-    await t.tap(badge);
+    await t.tap(find.byKey(const ValueKey('quick-theme')));
+    await t.pumpAndSettle();
+    expect(api.preferences['theme'], 'dark');
+    expect(s.page, 'home');
+    await t.tap(find.byKey(const ValueKey('quick-theme')));
+    await t.pumpAndSettle();
+    expect(api.preferences['theme'], 'light');
+    final language = find.byKey(const ValueKey('quick-lang'));
+    await t.tap(language);
+    await t.pumpAndSettle();
+    expect(api.preferences['lang'], 'ar');
+    expect(Directionality.of(t.element(language)), TextDirection.rtl);
+    expect(t.getCenter(language).dx, greaterThan(t.getCenter(badge).dx));
+    await t.tap(language);
+    await t.pumpAndSettle();
+    expect(api.preferences['lang'], 'en');
+    expect(t.getCenter(language).dx, lessThan(t.getCenter(badge).dx));
+    await t.tap(find.byIcon(Icons.menu_rounded));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
     await t.pumpAndSettle();
     expect(s.page, 'settings');
-    await t.tap(badge);
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(s.page, 'home');
     expect(Scrollable.of(t.element(card)).position.pixels, greaterThan(0));
@@ -556,9 +583,9 @@ void main() {
     await t.pumpAndSettle();
     expect(
       t.getBottomLeft(find.byType(TextField)).dy,
-      lessThan(t.getTopLeft(find.text('الإعدادات')).dy),
+      lessThan(t.getTopLeft(find.byType(GlassShortcuts)).dy),
     );
-    expect(t.getBottomLeft(find.text('الإعدادات')).dy, lessThan(534));
+    expect(t.getBottomLeft(find.byType(GlassShortcuts)).dy, lessThan(534));
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

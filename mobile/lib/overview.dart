@@ -291,7 +291,7 @@ extension Overview on SchoolState {
 
   Widget quick(BuildContext ctx, String k, int i, double side) {
     final detail = tileDetail(k);
-    final size = (side * .49).clamp(54.0, 97.0);
+    final size = (side * .29).clamp(38.0, 59.0);
     return Reveal(
       Semantics(
         button: true,
@@ -308,8 +308,17 @@ extension Overview on SchoolState {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  badge(count(k), SchoolIcon(k, size)),
-                  const SizedBox(height: 6),
+                  badge(
+                    count(k),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      child: SchoolIcon(k, size),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Text(
                     tileTitle(k),
                     textAlign: TextAlign.center,

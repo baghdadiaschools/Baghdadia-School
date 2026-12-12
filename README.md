@@ -116,6 +116,6 @@ To verify locally, build from mobile with `flutter build web --release --no-web-
 
 ## Interface assets
 
-[Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) and [Tajawal](https://github.com/google/fonts/tree/main/ofl/tajawal) are bundled locally. Keep their SIL Open Font License notices in [mobile/fonts](mobile/fonts) with any copies. The dashboard illustrations are drawn by Flutter in `illustrations.dart` and `design.dart`.
+[Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) and [Tajawal](https://github.com/google/fonts/tree/main/ofl/tajawal) are bundled locally. Keep their SIL Open Font License notices in [mobile/fonts](mobile/fonts) with any copies. The dashboard and drawer use [Cupertino Icons](https://pub.dev/packages/cupertino_icons) under the MIT license. Flutter draws the campus illustration in `illustrations.dart` and `design.dart`.
 
 The floating settings control reserves extra space for the keyboard, forms and chat. An opaque control replaces blur when high contrast or accessible navigation is enabled, when supported system preferences request reduced transparency, or when the platform preference check fails. Device support for transparency preferences varies. System reduced motion takes precedence over the saved motion choice.

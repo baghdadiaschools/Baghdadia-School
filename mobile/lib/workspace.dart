@@ -63,7 +63,7 @@ extension Workspace on SchoolState {
   void navigate(String key) {
     if (busy) return;
     if (key == 'settings') {
-      settings();
+      if (page != 'settings') settings();
       return;
     }
     if (page == key) {
@@ -145,7 +145,7 @@ extension Workspace on SchoolState {
               type: MaterialType.transparency,
               child: InkWell(
                 borderRadius: BorderRadius.circular(13),
-                onTap: () => select(k),
+                onTap: busy ? null : () => select(k),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(5, 12, 12, 12),
                   child: Row(
@@ -281,6 +281,7 @@ extension Workspace on SchoolState {
                     ],
                   ),
                 ),
+              item('settings'),
               logout(ctx),
             ],
           ),
@@ -343,39 +344,6 @@ extension Workspace on SchoolState {
                 tooltip: tr('Refresh', 'تحديث'),
                 onPressed: refreshPage,
                 icon: const Icon(Icons.refresh_rounded, size: 21),
-              ),
-            if (compact && page == 'home')
-              SizedBox.square(
-                dimension: 48,
-                child: IconButton(
-                  tooltip: ar ? 'English' : 'العربية',
-                  icon: const Icon(Icons.language),
-                  onPressed: () => savePref('lang', ar ? 'en' : 'ar'),
-                ),
-              )
-            else if (!compact)
-              TextButton(
-                onPressed: () => savePref('lang', ar ? 'en' : 'ar'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!compact) ...[
-                      const Icon(Icons.language_rounded, size: 18),
-                      const SizedBox(width: 7),
-                    ],
-                    Text(
-                      ar
-                          ? compact
-                                ? 'EN'
-                                : 'English'
-                          : 'العربية',
-                    ),
-                  ],
-                ),
               ),
             SizedBox.square(
               dimension: 48,
@@ -634,11 +602,16 @@ extension Workspace on SchoolState {
                 bottom: bottom + 12,
                 child: Center(
                   child: enter(
-                    GlassSettings(
-                      key: const ValueKey('glass-settings'),
-                      text: label('settings'),
-                      onTap: busy ? null : settings,
-                      selected: page == 'settings',
+                    GlassShortcuts(
+                      arabic: ar,
+                      dark: switch (prefs['theme']) {
+                        'dark' => true,
+                        'light' => false,
+                        _ =>
+                          MediaQuery.platformBrightnessOf(ctx) ==
+                              Brightness.dark,
+                      },
+                      save: busy ? null : savePref,
                       reduced: reduced,
                       solid: solidGlass,
                     ),

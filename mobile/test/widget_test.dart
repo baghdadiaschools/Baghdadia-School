@@ -132,9 +132,17 @@ void main() {
       }
 
       await start();
+      Future<void> drawerSettings(String label) async {
+        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(tester.state<SchoolState>(find.byType(School)).page, 'settings');
+      }
+
       final s = tester.state<SchoolState>(find.byType(School));
       expect(
-        Directionality.of(tester.element(find.text('الإعدادات').first)),
+        Directionality.of(tester.element(find.byType(GlassShortcuts))),
         TextDirection.rtl,
       );
       if (role == 'student') {
@@ -174,8 +182,7 @@ void main() {
         s.back();
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.text('الإعدادات'));
-      await tester.pumpAndSettle();
+      await drawerSettings('الإعدادات');
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
       expect(
@@ -197,8 +204,7 @@ void main() {
           tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode?.name,
           expected,
         );
-        await tester.tap(find.text('Settings').last);
-        await tester.pumpAndSettle();
+        await drawerSettings('Settings');
       }
       await tester.pumpWidget(const SizedBox.shrink());
     });

@@ -6,7 +6,8 @@
 - A full-motion phone test samples staggered opacity values, holds and cancels a press, checks the icon rotation and scale targets, scrolls a hidden section into view, and checks that its reveal does not repeat. It checks the clipped blur, opaque fallback, badge size and position with a simulated bottom safe area, last item clearance, and scroll restoration after visiting settings. These tests do not measure frame rate.
 - The additional phone test focuses the Arabic message composer with 150% text and a simulated keyboard. It checks that the input stays above the settings control and both remain above the keyboard.
 - The release web build and HTTP/PostgreSQL suite passed, including a separate live Flutter HTTP client test. New checks cover recorded, absent and missing totals and limit activity summaries to administrators. Activity contains only editor name, action and timestamp.
-- Flutter analysis reported five informational notices (four SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
+- The floating control has two buttons. Tests switch light to dark and back, switch English to Arabic and back, check mirrored button positions and confirm the test API receives the updated preferences. All three roles open Settings from the side menu and test theme persistence across widget restarts.
+- Flutter analysis reported six informational notices (five SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
 - Screenshots generated with the capture flag below are Flutter widget renders with fictional records. The application uses the authenticated school API. Captures are written to `mobile/build/screens`.
 
 ## Test environment
