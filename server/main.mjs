@@ -32,6 +32,20 @@ app.use(
 );
 const digest = (x) => createHmac("sha256", PEPPER).update(x).digest("hex");
 const random = () => randomBytes(32).toString("hex");
+// Salted scrypt verifier for the sample school only. No guest login creates
+// an account, device or session in the live school's tables.
+const guestVerifier =
+  process.env.GUEST_CODE_HASH ??
+  "c65db61554d9078ef090842b039ab7a4ab5a39cc34da6367cc7f07cea0e3b287:3d2bc5c05a43c3af73d76eced6a2542afbd1cc7f37b44618c6509c07ff9f45eaf0e0c7e65c47b0d82ada70d77786eecdd671871029e0de4f5dcd17caadd5465b";
+const guestEnabled = /^[a-f0-9]{64}:[a-f0-9]{128}$/.test(guestVerifier);
+const guestReads = new Set([
+  "state",
+  "pulse",
+  "thread",
+  "monthly",
+  "history",
+  "preview",
+]);
 function check(ok, key = "invalid", status = 400) {
   if (!ok) throw Object.assign(Error(key), { key, status });
 }
@@ -83,15 +97,20 @@ export async function migrate() {
     await db.query(
       "create table if not exists migrations(version int primary key)",
     );
-    for (const version of [1, 2]) {
+    const script = (n) =>
+      readFileSync(new URL(`00${n}.sql`, import.meta.url), "utf8");
+    for (const version of [1, 2, 3]) {
       const applied = await db.query(
         "select 1 from migrations where version=$1",
         [version],
       );
       if (applied.rowCount) continue;
-      await db.query(
-        readFileSync(new URL(`00${version}.sql`, import.meta.url), "utf8"),
-      );
+      if (version === 3) {
+        await db.query("create schema school_preview");
+        await db.query("set local search_path = school_preview");
+        for (const n of [1, 2, 3]) await db.query(script(n));
+        await db.query("set local search_path to default");
+      } else await db.query(script(version));
       await db.query("insert into migrations values($1)", [version]);
     }
     await db.query("commit");
@@ -214,12 +233,51 @@ app.post("/api/:action", async (req, res) => {
           "select id,hash from accounts where lookup=$1 and active and not deleted for update",
           digest("code" + code),
         );
-        const actual = await hash(code, u?.hash.split(":")[0]);
+        const verifier = u?.hash ?? (guestEnabled ? guestVerifier : null);
+        const actual = await hash(code, verifier?.split(":")[0]);
         check(
-          u && timingSafeEqual(Buffer.from(actual), Buffer.from(u.hash)),
+          verifier &&
+            timingSafeEqual(Buffer.from(actual), Buffer.from(verifier)),
           "credentials",
           401,
         );
+        await q(
+          "update attempts set n=greatest(n-1,0) where key=$1",
+          digest(req.ip),
+        );
+        if (!u) {
+          const session = "guest_" + random();
+          await q("set local search_path = school_preview");
+          await q("delete from guest_sessions where expires<=now()");
+          await q(
+            "insert into guest_sessions(token,proof) values($1,$2)",
+            digest("session" + session),
+            proof,
+          );
+          const { today } = await one(
+            "select (now() at time zone $1)::date as today",
+            SCHOOL_TZ,
+          );
+          // Keep relative dates useful without creating real timetable entries.
+          if (
+            await one(
+              "update attendance set day=$1 where day<>$1 returning day",
+              today,
+            )
+          ) {
+            await q("update grades set day=$1", today);
+            await q(
+              "update posts set due=$1::date+1 where audience='homework'",
+              today,
+            );
+            await q(
+              "update schedules set month=date_trunc('month',$1::date+1)::date",
+              today,
+            );
+            await q("update lessons set day=$1::date+1", today);
+          }
+          return { session, guest: true };
+        }
         // Retire expired or logged-out devices without affecting other logins.
         await q(
           `delete from devices d where d.uid=$1 and not exists
@@ -231,10 +289,6 @@ app.post("/api/:action", async (req, res) => {
           u.id,
           proof,
         );
-        await q(
-          "update attempts set n=greatest(n-1,0) where key=$1",
-          digest(req.ip),
-        );
         const session = random();
         await q(
           `insert into sessions(token,uid,proof) values($1,$2,$3)
@@ -245,29 +299,59 @@ app.post("/api/:action", async (req, res) => {
         );
         return { session };
       }
-      if (
-        [
-          "account",
-          "reset",
-          "disable",
-          "delete",
-          "activate",
-          "reissue",
-          "catalog",
-          "remove",
-        ].includes(action)
-      )
-        await q("select pg_advisory_xact_lock(987321)");
-      const me = await one(
-        `select a.id,name,school_id,role,section_id,prefs,d.enrolled
+      const guest = (req.get("Authorization") || "").startsWith("guest_");
+      const view = req.get("X-Preview-Role");
+      let me;
+      if (guest) {
+        // No public fallback. A missing sample relation must fail closed.
+        if (guestReads.has(action)) await q("set transaction read only");
+        await q("set local search_path = school_preview");
+        check(guestEnabled, "session", 401);
+        check(["student", "teacher", "admin"].includes(view), "forbidden", 403);
+        me = await one(
+          `select a.id,a.name,a.school_id,a.role,a.section_id,g.prefs,g.created as enrolled
+             from guest_sessions g cross join accounts a
+            where g.token=$1 and g.proof=$2 and g.expires>now() and a.role=$3`,
+          token,
+          proof,
+          view,
+        );
+        check(me, "session", 401);
+        if (action === "logout") {
+          await q("delete from guest_sessions where token=$1", token);
+          return {};
+        }
+        check(
+          guestReads.has(action) || action === "prefs",
+          "guestReadOnly",
+          403,
+        );
+      } else {
+        allow(!view);
+        if (
+          [
+            "account",
+            "reset",
+            "disable",
+            "delete",
+            "activate",
+            "reissue",
+            "catalog",
+            "remove",
+          ].includes(action)
+        )
+          await q("select pg_advisory_xact_lock(987321)");
+        me = await one(
+          `select a.id,name,school_id,role,section_id,prefs,d.enrolled
            from accounts a join devices d on d.uid=a.id
            join sessions s on s.uid=d.uid and s.proof=d.proof
           where s.token=$1 and s.proof=$2 and active and not deleted and expires>now()
           for share of a,d,s`,
-        token,
-        proof,
-      );
-      check(me, "session", 401);
+          token,
+          proof,
+        );
+        check(me, "session", 401);
+      }
       const { id: uid, role, section_id: sec } = me,
         admin = role === "admin",
         teacher = role === "teacher",
@@ -348,6 +432,12 @@ app.post("/api/:action", async (req, res) => {
                 : prefKeys[k].length
                   ? prefKeys[k].includes(v)
                   : typeof v === "boolean"),
+          );
+        if (guest)
+          return one(
+            "update guest_sessions set prefs=prefs||$1::jsonb where token=$2 returning prefs",
+            p,
+            token,
           );
         return one(
           "update accounts set prefs=prefs||$1::jsonb where id=$2 returning prefs",
@@ -489,12 +579,13 @@ app.post("/api/:action", async (req, res) => {
             str(b.body, 4000),
           );
         }
-        await q(
-          "update messages set seen=true where lo=$1 and hi=$2 and sender=$3 and not seen",
-          lo,
-          hi,
-          peer,
-        );
+        if (!guest)
+          await q(
+            "update messages set seen=true where lo=$1 and hi=$2 and sender=$3 and not seen",
+            lo,
+            hi,
+            peer,
+          );
         return {
           messages: await q(
             "select id,sender,body,created,seen from messages where lo=$1 and hi=$2 order by id",

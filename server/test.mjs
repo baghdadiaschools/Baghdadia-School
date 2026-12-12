@@ -1,6 +1,6 @@
 import EmbeddedPostgres from "embedded-postgres";
 import assert from "node:assert/strict";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, scryptSync } from "node:crypto";
 import QR from "qrcode";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
@@ -29,6 +29,17 @@ const pg = new EmbeddedPostgres({
 process.env.DATABASE_URL =
   "postgres://postgres:" + password + "@127.0.0.1:" + port + "/postgres";
 process.env.PEPPER = secret();
+const previewCode = secret(),
+  salt = secret();
+process.env.GUEST_CODE_HASH =
+  salt +
+  ":" +
+  scryptSync(previewCode, salt, 64, {
+    N: 32768,
+    r: 8,
+    p: 3,
+    maxmem: 67108864,
+  }).toString("hex");
 const { app, pool, migrate, bootstrap, template } = await import("./main.mjs");
 await pg.initialise();
 if (windows)
@@ -68,7 +79,7 @@ try {
   await migrate();
   await migrate();
   function client(device = secret(), session = "") {
-    const call = async (action, body = {}, error) => {
+    const call = async (action, body = {}, error, view) => {
       const r = await fetch(
         "http://127.0.0.1:" + server.address().port + "/api/" + action,
         {
@@ -77,6 +88,7 @@ try {
             "content-type": "application/json",
             "X-Device": device,
             Authorization: session,
+            ...(view ? { "X-Preview-Role": view } : {}),
           },
           body: JSON.stringify(body),
         },
@@ -107,6 +119,7 @@ try {
       "/main.dart.js",
       "/assets/assets/intro.mp4",
       "/sounds.js",
+      "/guest.js",
       "/qr.js",
       "/qr-reader.js",
       "/qr-reader-license.txt",
@@ -125,6 +138,65 @@ try {
     );
   } else await a("login", { code: await bootstrap("Principal", "001") });
   await a("disable", { id: 1 }, "last");
+  const demo = client(),
+    anotherDemo = client();
+  const ticket = await demo("login", { code: previewCode });
+  assert.equal(ticket.guest, true);
+  await a("state", {}, "forbidden", "admin");
+  await demo("state", {}, "forbidden");
+  await demo("state", {}, "forbidden", "unknown");
+  await client(secret(), ticket.session)("state", {}, "session", "admin");
+  for (const view of ["student", "teacher", "admin"]) {
+    const state = await demo("state", {}, undefined, view);
+    assert.equal(state.me.role, view);
+    assert.match(state.me.school_id, /^DEMO-/);
+    if (view === "student") {
+      assert.equal(state.lessons.length, 7);
+      assert.equal(state.grades.length, 1);
+      assert.equal(
+        (await demo("thread", { peer: 2 }, undefined, view)).messages.length,
+        2,
+      );
+    }
+    if (view === "admin") {
+      assert.equal(state.accounts.length, 3);
+      assert.ok(state.accounts.every((a) => a.school_id.startsWith("DEMO-")));
+    }
+    for (const action of [
+      "account",
+      "reissue",
+      "reset",
+      "delete",
+      "grade",
+      "attendance",
+      "post",
+      "send",
+      "file",
+      "publish",
+      "read",
+      "catalog",
+    ])
+      await demo(action, { id: 1 }, "guestReadOnly", view);
+  }
+  await demo("prefs", { prefs: { lang: "en" } }, undefined, "student");
+  assert.equal(
+    (await demo("state", {}, undefined, "teacher")).me.prefs.lang,
+    "en",
+  );
+  await anotherDemo("login", { code: previewCode });
+  assert.deepEqual(
+    (await anotherDemo("state", {}, undefined, "teacher")).me.prefs,
+    {},
+  );
+  await demo("logout", {}, undefined, "admin");
+  await demo("state", {}, "session", "student");
+  await pool.query("update school_preview.guest_sessions set expires=now()");
+  await anotherDemo("state", {}, "session", "admin");
+  assert.equal((await a("state")).accounts.length, 1);
+  assert.equal((await a("state")).me.name, "Principal");
+  console.log(
+    "PASS guest role views, data isolation, read-only access, preferences, logout and expiry",
+  );
   const add = async (kind, name, props = {}) =>
     (await a("catalog", { kind, name, ...props })).id;
   const year_id = await add("years", "2026"),

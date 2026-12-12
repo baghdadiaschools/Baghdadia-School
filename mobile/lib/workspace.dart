@@ -1,11 +1,6 @@
 part of 'main.dart';
 
 extension Workspace on SchoolState {
-  String get overview => admin
-      ? tr('School Overview', 'نظرة عامة على المدرسة')
-      : teacher
-      ? tr('Teaching overview', 'لوحة المدرّس')
-      : tr('My school', 'مدرستي');
   String get messageKey => admin
       ? 'send'
       : student
@@ -15,7 +10,7 @@ extension Workspace on SchoolState {
   String get createUser => tr('Create account', 'إنشاء حساب');
   String get newPost => tr('Create announcement', 'إنشاء إعلان');
   String get title => switch (page) {
-    'home' => overview,
+    'home' => school,
     'account' =>
       draft['id'] == null ? createUser : tr('Edit account', 'تعديل الحساب'),
     'post' =>
@@ -300,6 +295,31 @@ extension Workspace on SchoolState {
     );
   }
 
+  Widget guestBar(BuildContext ctx) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 8),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        Text(tr('Guest · Read only', 'ضيف · للعرض فقط'), style: ctx.meta),
+        for (final view in ['student', 'teacher', 'admin'])
+          ChoiceChip(
+            key: ValueKey('guest-$view'),
+            selected: role == view,
+            showCheckmark: false,
+            selectedColor: gold,
+            label: Text(
+              label(view),
+              style: role == view ? const TextStyle(color: navy) : null,
+            ),
+            onSelected: busy ? null : (_) => switchGuest(view),
+          ),
+      ],
+    ),
+  );
+
   Widget toolbar(BuildContext ctx, bool desktop) {
     final compact = MediaQuery.sizeOf(ctx).width < 620 || ctx.bigText;
     final pending = alertsCount;
@@ -336,14 +356,10 @@ extension Workspace on SchoolState {
               child: Magnetic(child: BackButton(onPressed: back)),
             ),
           Expanded(
-            child: !compact && page == 'home'
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(school, style: Ui.title),
-                      Text(overview, style: ctx.meta),
-                    ],
-                  )
+            child: page == 'home'
+                ? (compact
+                      ? const SizedBox.shrink()
+                      : Text(school, style: Ui.title))
                 : Text(title, style: compact ? Ui.strong : Ui.heading),
           ),
           if (!compact)
@@ -615,7 +631,7 @@ extension Workspace on SchoolState {
               children: [
                 RepaintBoundary(
                   child: ScrollHeader(
-                    page: page,
+                    page: '$role-$page',
                     reduced: reduced,
                     header: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -624,6 +640,7 @@ extension Workspace on SchoolState {
                           ignoring: busy,
                           child: toolbar(ctx, desktop),
                         ),
+                        if (guest && !reserve) guestBar(ctx),
                         SizedBox(
                           height: 2,
                           child: busy ? const LinearProgressIndicator() : null,
@@ -1017,7 +1034,7 @@ extension Preferences on SchoolState {
     Widget toggle(String k) => SwitchListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(k == 'messages' ? tr('Messages', 'الرسائل') : label(k)),
-      value: prefs[k] ?? !['sound', 'haptic'].contains(k),
+      value: k == 'sound' ? soundEnabled : (prefs[k] ?? k != 'haptic'),
       onChanged: (v) => savePref(k, v),
     );
     return [
@@ -1081,9 +1098,9 @@ extension Preferences on SchoolState {
             stackOf([
               heading(tr('Interaction', 'التفاعل')),
               toggle('sound'),
-              if (prefs['sound'] == true)
+              if (soundEnabled)
                 Volume(
-                  value: (prefs['volume'] ?? .35).toDouble(),
+                  value: effectVolume,
                   title: tr('Effect volume', 'مستوى المؤثرات'),
                   save: (v) => savePref('volume', v),
                 ),

@@ -258,25 +258,27 @@ extension Forms on SchoolState {
       ),
     Magnetic(
       child: OutlinedButton.icon(
-        onPressed: () => run(() async {
-          final res = await FilePicker.platform.pickFiles(
-            type: FileType.custom,
-            allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
-            allowMultiple: true,
-            withData: true,
-          );
-          if (res == null) return;
-          if (res.files.length > 3 ||
-              res.files.any((f) => f.bytes == null || f.size > 3145728)) {
-            throw 'file';
-          }
-          update(
-            () => draft['files'] = [
-              for (final f in res.files)
-                {'name': f.name, 'data': base64Encode(f.bytes!)},
-            ],
-          );
-        }),
+        onPressed: guest
+            ? null
+            : () => run(() async {
+                final res = await FilePicker.platform.pickFiles(
+                  type: FileType.custom,
+                  allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
+                  allowMultiple: true,
+                  withData: true,
+                );
+                if (res == null) return;
+                if (res.files.length > 3 ||
+                    res.files.any((f) => f.bytes == null || f.size > 3145728)) {
+                  throw 'file';
+                }
+                update(
+                  () => draft['files'] = [
+                    for (final f in res.files)
+                      {'name': f.name, 'data': base64Encode(f.bytes!)},
+                  ],
+                );
+              }),
         icon: const Icon(PhosphorIconsBold.paperclip),
         label: Text(label('file')),
       ),
@@ -913,25 +915,27 @@ extension Forms on SchoolState {
           ),
           Magnetic(
             child: OutlinedButton.icon(
-              onPressed: () => run(() async {
-                final f = await FilePicker.platform.pickFiles(
-                  type: FileType.custom,
-                  allowedExtensions: ['csv'],
-                  withData: true,
-                );
-                if (f != null) {
-                  if (f.files.single.size > 100000) throw 'csv';
-                  try {
-                    draft = {
-                      ...draft,
-                      'csv': utf8.decode(f.files.single.bytes!),
-                    };
-                    reset();
-                  } catch (_) {
-                    throw 'csv';
-                  }
-                }
-              }),
+              onPressed: guest
+                  ? null
+                  : () => run(() async {
+                      final f = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: ['csv'],
+                        withData: true,
+                      );
+                      if (f != null) {
+                        if (f.files.single.size > 100000) throw 'csv';
+                        try {
+                          draft = {
+                            ...draft,
+                            'csv': utf8.decode(f.files.single.bytes!),
+                          };
+                          reset();
+                        } catch (_) {
+                          throw 'csv';
+                        }
+                      }
+                    }),
               icon: const Icon(PhosphorIconsBold.uploadSimple),
               label: Text(tr('Import CSV', 'استيراد CSV')),
             ),

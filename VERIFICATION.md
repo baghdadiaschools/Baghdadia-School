@@ -1,5 +1,9 @@
 # Verification · 12 December 2026
 
+## Guest preview and sound defaults
+
+The 49-test Flutter suite, web release build, PostgreSQL integration suites and Flutter HTTP test passed. The guest tests cover role changes, read-only server restrictions, session proof, expiry, logout and isolation from live accounts. The local browser test used the requested code, switched from student to teacher to admin, checked the default sound and volume controls in Arabic and English, and returned to Arabic sign-in on a browser reload. System volume and physical device audio were not tested.
+
 ## Reach startup
 
 All 47 Flutter tests passed, including 14 startup tests with a simulated player. The release web build and PostgreSQL web suite passed. A local browser fixture launched the app on demand with motion enabled. The actual player reported a 3.2-second video, muted with controls hidden, then closed and revealed Arabic sign-in. The deployed video matched the original Reach.mp4 by SHA-256. With Windows animations off, the live site skipped playback and restored the dashboard. Android and iOS playback remains unverified on hardware.

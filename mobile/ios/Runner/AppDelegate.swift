@@ -27,7 +27,7 @@ import AVFoundation
             let audio = self.players[id], (try? session.setCategory(.ambient)) != nil else { return }
       self.current?.stop()
       audio.currentTime = 0
-      audio.volume = (args["volume"] as? NSNumber)?.floatValue ?? 0.35
+      audio.volume = (args["volume"] as? NSNumber)?.floatValue ?? 1.0
       self.current = audio
       audio.play()
     }

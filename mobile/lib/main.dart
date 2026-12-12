@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'camera_stub.dart' if (dart.library.js_interop) 'camera_web.dart';
 import 'sound_stub.dart' if (dart.library.js_interop) 'sound_web.dart';
+import 'guest_stub.dart' if (dart.library.js_interop) 'guest_web.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -61,6 +62,7 @@ void main() {
 
 class Api {
   String device = '', token = '';
+  String? guestRole;
   Future<void> init() async {
     device = await vault.read(key: 'device') ?? '';
     if (device.isEmpty) {
@@ -75,6 +77,19 @@ class Api {
   }
 
   Future<Data> call(String action, [Data body = const {}]) async {
+    if (guestRole != null &&
+        !const {
+          'state',
+          'pulse',
+          'thread',
+          'monthly',
+          'history',
+          'preview',
+          'prefs',
+          'logout',
+        }.contains(action)) {
+      throw 'guestReadOnly';
+    }
     if (kReleaseMode &&
         !endpoint.startsWith('https://') &&
         !(kIsWeb && ['localhost', '127.0.0.1'].contains(Uri.base.host))) {
@@ -87,6 +102,7 @@ class Api {
             'Content-Type': 'application/json',
             'X-Device': device,
             'Authorization': token,
+            'X-Preview-Role': ?guestRole,
           },
           body: jsonEncode(body),
         )
@@ -133,6 +149,10 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   bool get admin => role == 'admin';
   bool get student => role == 'student';
   bool get teacher => role == 'teacher';
+  bool get guest => api.guestRole != null;
+  bool get soundEnabled => prefs['sound'] != false;
+  double get effectVolume => (prefs['volume'] as num?)?.toDouble() ?? 1.0;
+  Data? _beforeGuest;
   // A signed-out device can still have the previous account's cached style.
   bool loginArabic = true;
   bool get ar => state.isEmpty ? loginArabic : prefs['lang'] != 'en';
@@ -230,6 +250,13 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   }
 
   Future<void> clear() async {
+    final wasGuest = guest;
+    if (wasGuest) {
+      if (widget.api == null) watchGuest('', '');
+      prefs = _beforeGuest ?? {};
+      _beforeGuest = null;
+      api.guestRole = null;
+    }
     api.token = '';
     loginArabic = true;
     state = {};
@@ -246,7 +273,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     offline = false;
     nav.currentState?.popUntil((r) => r.isFirst);
     update();
-    if (widget.api == null) {
+    if (widget.api == null && !wasGuest) {
       try {
         await vault.delete(key: 'session').timeout(3.seconds);
       } catch (_) {
@@ -257,14 +284,47 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
 
   Future<void> sync() async {
     final key = api.token;
+    final view = api.guestRole;
     final data = await api.call('state');
-    if (key != api.token) return;
+    if (key != api.token || view != api.guestRole) return;
     state = data;
     prefs = me['prefs'] ?? {};
     offline = false;
     notice(rows('counts'), silent: lastMessage < 0);
     update();
   }
+
+  Future<void> switchGuest(String next) => run(() async {
+    if (!guest || role == next) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final original = api.guestRole;
+    final token = api.token;
+    api.guestRole = next;
+    try {
+      final data = await api.call('state');
+      if (!mounted || token != api.token) return;
+      state = data;
+      prefs = me['prefs'] ?? {};
+      draft = {};
+      filters = {};
+      query = '';
+      kind = 'classes';
+      previous = null;
+      selected = peer = null;
+      chat = [];
+      records = [];
+      message.clear();
+      monthOffset = 0;
+      expanded = true;
+      lastMessage = -1;
+      notice(rows('counts'), silent: true);
+      page = 'home';
+      fx('feature');
+    } catch (_) {
+      if (token == api.token) api.guestRole = original;
+      rethrow;
+    }
+  });
 
   void notice(List counts, {bool silent = false}) {
     final latest = counts.fold<int>(0, (v, c) => max(v, c['latest'] as int));
@@ -276,6 +336,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
 
   Future<void> poll() async {
     if (starting ||
+        guest ||
         busy ||
         polling ||
         state.isEmpty ||
@@ -310,21 +371,19 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
         sound != 'featureBack') {
       HapticFeedback.selectionClick();
     }
-    if (prefs['sound'] != true ||
+    if (!soundEnabled ||
+        effectVolume == 0 ||
         (DateTime.now().difference(lastSound) < 95.ms &&
             !['success', 'login', 'error', 'sent'].contains(sound))) {
       return;
     }
     lastSound = DateTime.now();
     if (kIsWeb) {
-      webSound(sound, (prefs['volume'] ?? .35).toDouble());
+      webSound(sound, effectVolume);
       return;
     }
     channel
-        .invokeMethod<void>('play', {
-          'id': sound,
-          'volume': (prefs['volume'] ?? .35).toDouble(),
-        })
+        .invokeMethod<void>('play', {'id': sound, 'volume': effectVolume})
         .catchError((_) {});
   }
 
@@ -399,6 +458,24 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     final r = await api.call('login', {'code': input.trim()});
     api.token = r['session'];
     code.clear();
+    if (r['guest'] == true) {
+      _beforeGuest = prefs;
+      api.guestRole = 'student';
+      if (widget.api == null) watchGuest(api.token, api.device);
+      try {
+        if (!loginArabic) {
+          await api.call('prefs', {
+            'prefs': {'lang': 'en'},
+          });
+        }
+        await sync();
+      } catch (_) {
+        await clear();
+        rethrow;
+      }
+      fx('login');
+      return;
+    }
     if (widget.api == null) await vault.write(key: 'session', value: api.token);
     await sync();
     if (widget.api == null) {
@@ -426,7 +503,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
           final r = await api.call('prefs', {'prefs': changes});
           confirmed = r['prefs'];
           update(() => prefs = {...confirmed, ...pendingPrefs});
-          if (widget.api == null) {
+          if (widget.api == null && !guest) {
             await vault.write(key: 'style', value: jsonEncode(confirmed));
           }
         }

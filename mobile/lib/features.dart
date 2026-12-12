@@ -108,7 +108,7 @@ extension Features on SchoolState {
                 ].join(' · '),
               ),
               onExpansionChanged: (open) {
-                if (open && !mine && !p['read']) {
+                if (!guest && open && !mine && !p['read']) {
                   run(() async {
                     await api.call('read', {'id': p['id']});
                     p['read'] = true;
@@ -135,8 +135,11 @@ extension Features on SchoolState {
                         'للمتابعة الشخصية فقط. لا يتم تسليم الواجب.',
                       ),
                     ),
-                    onChanged: (v) =>
-                        run(() => commit('read', {'id': p['id'], 'done': v})),
+                    onChanged: guest
+                        ? null
+                        : (v) => run(
+                            () => commit('read', {'id': p['id'], 'done': v}),
+                          ),
                   ),
                 if (admin || mine && !student)
                   Wrap(
@@ -431,7 +434,7 @@ extension Features on SchoolState {
       fx('sent');
     }
     if ((r['messages'] as List).length >= chat.length) chat = r['messages'];
-    rows('counts').removeWhere((c) => c['sender'] == id);
+    if (!guest) rows('counts').removeWhere((c) => c['sender'] == id);
     update();
   }
 
@@ -523,6 +526,7 @@ extension Features on SchoolState {
                   Expanded(
                     child: TextField(
                       controller: message,
+                      enabled: !guest,
                       minLines: 1,
                       maxLines: 4,
                       decoration: InputDecoration(
@@ -536,7 +540,9 @@ extension Features on SchoolState {
                     child: SizedBox(
                       width: 52,
                       child: PrimaryButton(
-                        onPressed: () => run(() => loadChat(send: true)),
+                        onPressed: guest
+                            ? null
+                            : () => run(() => loadChat(send: true)),
                         child: const Icon(
                           PhosphorIconsBold.paperPlaneTilt,
                           size: 20,

@@ -404,7 +404,7 @@ extension Overview on SchoolState {
           : 'broadcast',
       id: p['id'],
     );
-    if (!p['read'] && p['author'] != me['id']) {
+    if (!guest && !p['read'] && p['author'] != me['id']) {
       run(() async {
         await api.call('read', {'id': p['id']});
         p['read'] = true;

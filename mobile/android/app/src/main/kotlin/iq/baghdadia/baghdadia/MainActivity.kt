@@ -27,7 +27,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "school/sound").setMethodCallHandler { call, result ->
             if (call.method == "play" && manager.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
                 manager.mode == AudioManager.MODE_NORMAL && !manager.isMusicActive && hasWindowFocus()) {
-                val vol = (call.argument<Double>("volume") ?: 0.35).toFloat().coerceIn(0f, 1f)
+                val vol = (call.argument<Double>("volume") ?: 1.0).toFloat().coerceIn(0f, 1f)
                 ids[call.argument<String>("id") ?: ""]?.let { pool.play(it,vol,vol,1,0,1f) }
             }
             result.success(null)

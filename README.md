@@ -97,6 +97,12 @@ For iOS configure provisioning and signing in Xcode on macOS. Run `flutter build
 
 The supplied `Reach.mp4` is bundled unchanged as `mobile/assets/intro.mp4` (1080 × 1080, 60 fps, 3.2 seconds). The app plays it once, muted, while restoring the session. Reduced motion, interruption or playback failure uses `mobile/assets/intro-logo.png`. The launch backgrounds use the same blue on web, Android and iOS. To reimport, copy the original MP4 over that asset and rebuild Flutter. Run `flutter test test/startup_test.dart` inside `mobile` to check the handoff.
 
+## Temporary guest preview
+
+Enter the private preview code in the usual sign-in field. Use the Student, Teacher and Admin switches to browse a read-only sample school. The three identities live in the separate `school_preview` PostgreSQL schema created by migration 003. The migration user needs permission to create a schema in this database. Guest queries exclude the live school from their search path and use a server-side allowlist. Guest roles never grant account access. Settings apply to the temporary session only.
+
+The browser keeps the guest ticket in memory and requests logout on page exit. Reloading discards access even if the network is down. The server rejects remaining tickets after one hour and cleans up expired rows on the next guest login. Native guests exit on sign-out or a cold restart. The server holds only a salted scrypt verifier for the preview code. Set `GUEST_CODE_HASH=off` to disable preview or supply a replacement verifier using the same scrypt parameters as `hash` in server/main.mjs. Restart the service to apply changes. Keep the code private.
+
 ## Operational defaults
 
 - On the sign-in page, scan the entire QR including the white margin. If the camera struggles to focus, choose the saved PNG using **Choose QR image** (اختيار صورة الرمز), or type the text below the QR. Keep the image private. Anyone with a copy can sign in.
@@ -107,6 +113,7 @@ The supplied `Reach.mp4` is bundled unchanged as `mobile/assets/intro.mp4` (1080
 - Reinstallation may lose the secret or retain it in Keychain. Compromise, rooting or cloning can expose credentials. Possession of the secret cannot prove physical hardware identity. Remote revocation cannot erase previously downloaded data.
 - Deletion is a tombstone. The account loses its credentials, devices and assignments. Identity, school ID, academic history, authorship, messages and audit links remain. IDs stay reserved. Establish an approved retention period before going live.
 - Sign-in starts in Arabic, including after logout. Switching to English there is temporary. After login, accounts use Arabic unless the user has saved English in their preferences. Friday and Saturday default to closed. Date overrides win. Tomorrow uses school time. Chat timestamps use viewer local time.
+- Sound effects default to on at 100% in-app volume. Saved preferences take priority, including a saved volume of zero. The app leaves the system volume unchanged.
 - The active app checks every eight seconds for messages, new publications and date changes. Pull down or tap refresh for corrections and withdrawals. Alerts are in-app only. There is no offline submission queue. Refresh after an interrupted save before resubmitting. The API currently returns full authorized lists and conversation history. Load-test with realistic school data before deployment.
 
 ## Render web deployment

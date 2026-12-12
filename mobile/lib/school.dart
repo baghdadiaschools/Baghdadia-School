@@ -5,6 +5,10 @@ const labels = <String, List<String>>{
   'alerts': ['Notifications', 'التنبيهات'],
   'home': ["Home", "الرئيسية"],
   'settings': ["Settings", "الإعدادات"],
+  'guestReadOnly': [
+    "Guest preview is read-only. Changes are unavailable.",
+    "وضع الضيف للعرض فقط. لا يمكن حفظ التغييرات.",
+  ],
   'student': ["Student", "طالب"],
   'teacher': ["Teacher", "مدرّس"],
   'admin': ["Administrator", "مدير"],

@@ -18,7 +18,7 @@ export async function prepareWebsite() {
   if (process.env.RENDER === "true") app.set("trust proxy", 1);
   app.get("/healthz", async (_req, res) => {
     const { rowCount } = await pool.query(
-      "select 1 from migrations where version=2",
+      "select 1 from migrations where version=3",
     );
     res
       .status(rowCount ? 200 : 503)
