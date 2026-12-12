@@ -210,84 +210,188 @@ class _HeaderLayout extends MultiChildLayoutDelegate {
 double badgeExtent(BuildContext context) =>
     max(52, MediaQuery.textScalerOf(context).scale(16) * 1.5 + 24);
 
+/// The footer sliver reports how far its leading edge is above the
+/// floating baseline. Only the overlay repaints as the two meet.
+class PillDock extends ChangeNotifier {
+  double shift = 0;
+  ScrollPosition? position;
+  void align(ScrollPosition scroll, double distance) {
+    position = scroll;
+    final next = max(0.0, distance);
+    if (shift == next) return;
+    shift = next;
+    notifyListeners();
+  }
+}
+
+class PillPosition extends FlowDelegate {
+  PillPosition(this.dock, this.inset, this.reserved) : super(repaint: dock);
+  final PillDock dock;
+  final double inset;
+  final bool reserved;
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      constraints.loosen();
+  @override
+  void paintChildren(FlowPaintingContext ctx) {
+    final pill = ctx.getChildSize(0)!;
+    final top =
+        ctx.size.height - pill.height - inset - (reserved ? 0 : dock.shift);
+    ctx.paintChild(
+      0,
+      transform: Matrix4.translationValues(
+        (ctx.size.width - pill.width) / 2,
+        max(0.0, top),
+        0,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(PillPosition old) =>
+      old.inset != inset || old.reserved != reserved || old.dock != dock;
+}
+
 class SettingsPill extends StatefulWidget {
   const SettingsPill({
     super.key,
-    required this.label,
-    required this.open,
-    required this.reduced,
+    required this.dock,
+    required this.arabic,
+    required this.dark,
+    required this.themeHint,
+    required this.switchLanguage,
+    required this.switchTheme,
   });
-  final String label;
-  final VoidCallback? open;
-  final bool reduced;
+  final PillDock? dock;
+  final bool arabic, dark;
+  final String themeHint;
+  final VoidCallback? switchLanguage, switchTheme;
   @override
   State<SettingsPill> createState() => _SettingsPillState();
 }
 
 class _SettingsPillState extends State<SettingsPill> {
-  bool down = false, focus = false, hover = false;
+  bool down = false;
+  Drag? drag;
+
+  // The overlay is a sibling of the viewport. Pass vertical drags that
+  // start here to the same ScrollPosition for native physics and momentum.
+  void startDrag(DragStartDetails details) {
+    final position = widget.dock?.position;
+    if (position == null || !position.hasContentDimensions) return;
+    drag = position.drag(details, () {
+      drag = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    drag?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final time = widget.reduced
-        ? Duration.zero
-        : down
-        ? Ui.fast
-        : Ui.page;
-    return AnimatedScale(
-      scale: !widget.reduced && down ? .955 : 1,
-      duration: time,
-      curve: down ? Curves.easeOut : Curves.easeOutBack,
-      child: TactileSurface(
-        color: context.dark ? ink : Ui.butter,
-        down: down,
-        focused: focus,
-        reduced: widget.reduced,
-        radius: 100,
+    final inkColor = context.dark ? Ui.powder : blue;
+    Widget action(
+      String id,
+      String hint,
+      VoidCallback? callback,
+      Widget child,
+    ) => Tooltip(
+      message: hint,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: hint,
+        excludeSemantics: true,
+        onTap: callback,
         child: InkWell(
-          customBorder: const StadiumBorder(),
-          onFocusChange: (v) => setState(() => focus = v),
-          onHover: (v) => setState(() => hover = v),
+          key: ValueKey(id),
           onHighlightChanged: (v) => setState(() => down = v),
-          onTap: widget.open,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: 150,
-              minHeight: badgeExtent(context),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedRotation(
-                    turns: widget.reduced
-                        ? 0
-                        : down
-                        ? .16
-                        : hover
-                        ? .07
-                        : 0,
-                    curve: Curves.easeOutCubic,
-                    duration: time,
-                    child: Icon(
-                      PhosphorIconsBold.gearSix,
-                      size: 24,
-                      color: context.dark ? gold : blue,
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Flexible(
-                    child: Text(
-                      widget.label,
-                      style: Ui.strong.copyWith(
-                        fontSize: 16,
-                        color: context.dark ? Colors.white : navy,
+          onTap: callback,
+          focusColor: context.colors.secondaryContainer,
+          child: Center(widthFactor: 1, child: child),
+        ),
+      ),
+    );
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onVerticalDragStart: widget.dock == null ? null : startDrag,
+      onVerticalDragUpdate: widget.dock == null ? null : (d) => drag?.update(d),
+      onVerticalDragEnd: widget.dock == null ? null : (d) => drag?.end(d),
+      onVerticalDragCancel: widget.dock == null ? null : () => drag?.cancel(),
+      child: Magnetic(
+        child: TactileSurface(
+          color: context.dark ? ink : Ui.butter,
+          down: down,
+          radius: 100,
+          child: SizedBox(
+            height: badgeExtent(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: action(
+                    'switch-language',
+                    widget.arabic ? 'Switch to English' : 'التبديل إلى العربية',
+                    widget.switchLanguage,
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 18,
+                        end: 13,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            PhosphorIconsBold.globe,
+                            size: 22,
+                            color: inkColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              widget.arabic ? 'English' : 'عربي',
+                              textDirection: widget.arabic
+                                  ? TextDirection.ltr
+                                  : TextDirection.rtl,
+                              style: Ui.strong.copyWith(
+                                fontSize: 16,
+                                color: context.dark ? snow : ink,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+                Center(
+                  child: ColoredBox(
+                    color: context.dark
+                        ? context.colors.outlineVariant
+                        : const Color(0xffa79f70),
+                    child: const SizedBox(width: 1, height: 24),
+                  ),
+                ),
+                action(
+                  'switch-appearance',
+                  widget.themeHint,
+                  widget.switchTheme,
+                  SizedBox(
+                    width: 56,
+                    child: Icon(
+                      widget.dark
+                          ? PhosphorIconsBold.sun
+                          : PhosphorIconsBold.moon,
+                      size: 23,
+                      color: context.dark ? gold : blue,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

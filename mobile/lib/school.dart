@@ -209,15 +209,17 @@ extension Dashboard on SchoolState {
 
   Widget badge(int n, Widget child) =>
       CountBadge(count: n, reduced: reduced, child: child);
-  Widget logout(BuildContext ctx) => ListTile(
-    leading: const Icon(PhosphorIconsBold.signOut),
-    title: Text(label('logout')),
-    onTap: () => run(() async {
-      if (await confirm(ctx, 'logout')) {
-        await api.call('logout');
-        await clear();
-      }
-    }),
+  Widget logout(BuildContext ctx) => Magnetic(
+    child: ListTile(
+      leading: const Icon(PhosphorIconsBold.signOut),
+      title: Text(label('logout')),
+      onTap: () => run(() async {
+        if (await confirm(ctx, 'logout')) {
+          await api.call('logout');
+          await clear();
+        }
+      }),
+    ),
   );
 }
 

@@ -424,9 +424,11 @@ extension Overview on SchoolState {
         hw
             ? tr('Recent homework', 'آخر الواجبات')
             : tr('Recent announcements', 'آخر الإعلانات'),
-        trailing: TextButton(
-          onPressed: () => go(key),
-          child: Text(tr('View all', 'عرض الكل')),
+        trailing: Magnetic(
+          child: TextButton(
+            onPressed: () => go(key),
+            child: Text(tr('View all', 'عرض الكل')),
+          ),
         ),
       ),
       if (items.isEmpty)
@@ -440,11 +442,13 @@ extension Overview on SchoolState {
       if (admin)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: () =>
-                go('post', back: 'news', data: {'audience': 'all'}),
-            icon: const Icon(PhosphorIconsBold.plus),
-            label: Text(newPost),
+          child: Magnetic(
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  go('post', back: 'news', data: {'audience': 'all'}),
+              icon: const Icon(PhosphorIconsBold.plus),
+              label: Text(newPost),
+            ),
           ),
         ),
     ], gap: 6);
@@ -472,15 +476,19 @@ extension Overview on SchoolState {
                 ),
               ),
             ),
-            IconButton(
-              tooltip: tr('Previous month', 'الشهر السابق'),
-              onPressed: () => update(() => monthOffset--),
-              icon: const Icon(PhosphorIconsBold.caretLeft),
+            Magnetic(
+              child: IconButton(
+                tooltip: tr('Previous month', 'الشهر السابق'),
+                onPressed: () => update(() => monthOffset--),
+                icon: const Icon(PhosphorIconsBold.caretLeft),
+              ),
             ),
-            IconButton(
-              tooltip: tr('Next month', 'الشهر التالي'),
-              onPressed: () => update(() => monthOffset++),
-              icon: const Icon(PhosphorIconsBold.caretRight),
+            Magnetic(
+              child: IconButton(
+                tooltip: tr('Next month', 'الشهر التالي'),
+                onPressed: () => update(() => monthOffset++),
+                icon: const Icon(PhosphorIconsBold.caretRight),
+              ),
             ),
           ],
         ),
@@ -513,25 +521,27 @@ extension Overview on SchoolState {
             ),
           ],
         ),
-        OutlinedButton.icon(
-          icon: Icon(
-            has
-                ? PhosphorIconsBold.calendarBlank
-                : PhosphorIconsBold.fileArrowUp,
-            size: 20,
+        Magnetic(
+          child: OutlinedButton.icon(
+            icon: Icon(
+              has
+                  ? PhosphorIconsBold.calendarBlank
+                  : PhosphorIconsBold.fileArrowUp,
+              size: 20,
+            ),
+            label: Text(
+              has
+                  ? tr('Manage schedules', 'إدارة الجداول')
+                  : tr('Upload schedule', 'رفع جدول'),
+            ),
+            onPressed: () => has
+                ? go('schedule', data: {'month': month})
+                : go(
+                    'monthly',
+                    back: 'schedule',
+                    data: {'month': month, 'csv': '$header\n'},
+                  ),
           ),
-          label: Text(
-            has
-                ? tr('Manage schedules', 'إدارة الجداول')
-                : tr('Upload schedule', 'رفع جدول'),
-          ),
-          onPressed: () => has
-              ? go('schedule', data: {'month': month})
-              : go(
-                  'monthly',
-                  back: 'schedule',
-                  data: {'month': month, 'csv': '$header\n'},
-                ),
         ),
       ], gap: 12),
     );
@@ -768,43 +778,45 @@ extension Overview on SchoolState {
     ], gap: 0);
     return FramedPanel(
       stackOf([
-        Material(
-          clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(17),
-          child: Ink(
-            decoration: const BoxDecoration(color: blue),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 10,
-              ),
-              leading: const Icon(
-                PhosphorIconsBold.calendarBlank,
-                color: gold,
-                size: 32,
-              ),
-              title: Text(
-                tr('Tomorrow’s Schedule', 'جدول الغد'),
-                style: Ui.title.copyWith(color: Colors.white),
-              ),
-              subtitle: AnimatedSwitcher(
-                duration: Ui.shift,
-                child: Align(
-                  key: ValueKey(state['tomorrow']),
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    date(state['tomorrow']),
-                    style: const TextStyle(color: Colors.white),
+        Magnetic(
+          child: Material(
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(17),
+            child: Ink(
+              decoration: const BoxDecoration(color: blue),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                leading: const Icon(
+                  PhosphorIconsBold.calendarBlank,
+                  color: gold,
+                  size: 32,
+                ),
+                title: Text(
+                  tr('Tomorrow’s Schedule', 'جدول الغد'),
+                  style: Ui.title.copyWith(color: Colors.white),
+                ),
+                subtitle: AnimatedSwitcher(
+                  duration: Ui.shift,
+                  child: Align(
+                    key: ValueKey(state['tomorrow']),
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      date(state['tomorrow']),
+                      style: const TextStyle(color: Colors.white),
+                    ),
                   ),
                 ),
+                trailing: Icon(
+                  expanded
+                      ? PhosphorIconsBold.caretUp
+                      : PhosphorIconsBold.caretDown,
+                  color: Colors.white,
+                ),
+                onTap: () => update(() => expanded = !expanded),
               ),
-              trailing: Icon(
-                expanded
-                    ? PhosphorIconsBold.caretUp
-                    : PhosphorIconsBold.caretDown,
-                color: Colors.white,
-              ),
-              onTap: () => update(() => expanded = !expanded),
             ),
           ),
         ),

@@ -213,9 +213,11 @@ extension Forms on SchoolState {
             info ?? tr('Confirm this action?', 'هل تؤكد هذا الإجراء؟'),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(label('cancel')),
+            Magnetic(
+              child: TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(label('cancel')),
+              ),
             ),
             PrimaryButton(
               onPressed: () => Navigator.pop(c, true),
@@ -254,35 +256,39 @@ extension Forms on SchoolState {
         title: Text(tr('Remove previous files', 'إزالة الملفات السابقة')),
         onChanged: (v) => update(() => draft['replace'] = v),
       ),
-    OutlinedButton.icon(
-      onPressed: () => run(() async {
-        final res = await FilePicker.platform.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
-          allowMultiple: true,
-          withData: true,
-        );
-        if (res == null) return;
-        if (res.files.length > 3 ||
-            res.files.any((f) => f.bytes == null || f.size > 3145728)) {
-          throw 'file';
-        }
-        update(
-          () => draft['files'] = [
-            for (final f in res.files)
-              {'name': f.name, 'data': base64Encode(f.bytes!)},
-          ],
-        );
-      }),
-      icon: const Icon(PhosphorIconsBold.paperclip),
-      label: Text(label('file')),
+    Magnetic(
+      child: OutlinedButton.icon(
+        onPressed: () => run(() async {
+          final res = await FilePicker.platform.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
+            allowMultiple: true,
+            withData: true,
+          );
+          if (res == null) return;
+          if (res.files.length > 3 ||
+              res.files.any((f) => f.bytes == null || f.size > 3145728)) {
+            throw 'file';
+          }
+          update(
+            () => draft['files'] = [
+              for (final f in res.files)
+                {'name': f.name, 'data': base64Encode(f.bytes!)},
+            ],
+          );
+        }),
+        icon: const Icon(PhosphorIconsBold.paperclip),
+        label: Text(label('file')),
+      ),
     ),
     for (final f in draft['files'] ?? [])
       ListTile(
         title: Text(f['name']),
-        trailing: IconButton(
-          icon: const Icon(PhosphorIconsBold.x),
-          onPressed: () => update(() => draft['files'].remove(f)),
+        trailing: Magnetic(
+          child: IconButton(
+            icon: const Icon(PhosphorIconsBold.x),
+            onPressed: () => update(() => draft['files'].remove(f)),
+          ),
         ),
       ),
   ];
@@ -437,18 +443,22 @@ extension Forms on SchoolState {
                   Wrap(
                     alignment: WrapAlignment.center,
                     children: [
-                      TextButton(
-                        onPressed: () =>
-                            go('account', back: 'accounts', data: {...a}),
-                        child: Text(label('edit')),
+                      Magnetic(
+                        child: TextButton(
+                          onPressed: () =>
+                              go('account', back: 'accounts', data: {...a}),
+                          child: Text(label('edit')),
+                        ),
                       ),
                       if (a['role'] == 'teacher')
-                        TextButton(
-                          onPressed: () {
-                            kind = 'assignments';
-                            go('catalog');
-                          },
-                          child: Text(label('assignments')),
+                        Magnetic(
+                          child: TextButton(
+                            onPressed: () {
+                              kind = 'assignments';
+                              go('catalog');
+                            },
+                            child: Text(label('assignments')),
+                          ),
                         ),
                       for (final op in [
                         'reissue',
@@ -456,25 +466,27 @@ extension Forms on SchoolState {
                         a['active'] ? 'disable' : 'activate',
                         'delete',
                       ])
-                        TextButton(
-                          onPressed: () => run(() async {
-                            if (!await confirm(ctx, op, a['name'])) return;
-                            final r = await api.call(op, {
-                              'id': a['id'],
-                              'confirm': true,
-                            });
-                            if (r['code'] != null && ctx.mounted) {
-                              await credential(ctx, a, r['code']);
-                            }
-                            if (a['id'] == me['id'] && op != 'activate') {
-                              await clear();
-                              return;
-                            }
-                            toast(label('saved'), ok: true);
-                            fx('success');
-                            await sync();
-                          }),
-                          child: Text(label(op)),
+                        Magnetic(
+                          child: TextButton(
+                            onPressed: () => run(() async {
+                              if (!await confirm(ctx, op, a['name'])) return;
+                              final r = await api.call(op, {
+                                'id': a['id'],
+                                'confirm': true,
+                              });
+                              if (r['code'] != null && ctx.mounted) {
+                                await credential(ctx, a, r['code']);
+                              }
+                              if (a['id'] == me['id'] && op != 'activate') {
+                                await clear();
+                                return;
+                              }
+                              toast(label('saved'), ok: true);
+                              fx('success');
+                              await sync();
+                            }),
+                            child: Text(label(op)),
+                          ),
                         ),
                     ],
                   ),
@@ -530,33 +542,38 @@ extension Forms on SchoolState {
           ),
         ),
         actions: [
-          TextButton.icon(
-            onPressed: () async {
-              try {
-                final obj =
-                    boundary.currentContext!.findRenderObject()
-                        as RenderRepaintBoundary;
-                final img = await obj.toImage(pixelRatio: 3);
-                final bytes = await img.toByteData(
-                  format: ui.ImageByteFormat.png,
-                );
-                img.dispose();
-                await download('credential.png', bytes!.buffer.asUint8List());
-              } catch (_) {
-                if (c.mounted) {
-                  await showDialog(
-                    context: c,
-                    builder: (_) => AlertDialog(content: Text(label('retry'))),
+          Magnetic(
+            child: TextButton.icon(
+              onPressed: () async {
+                try {
+                  final obj =
+                      boundary.currentContext!.findRenderObject()
+                          as RenderRepaintBoundary;
+                  final img = await obj.toImage(pixelRatio: 3);
+                  final bytes = await img.toByteData(
+                    format: ui.ImageByteFormat.png,
                   );
+                  img.dispose();
+                  await download('credential.png', bytes!.buffer.asUint8List());
+                } catch (_) {
+                  if (c.mounted) {
+                    await showDialog(
+                      context: c,
+                      builder: (_) =>
+                          AlertDialog(content: Text(label('retry'))),
+                    );
+                  }
                 }
-              }
-            },
-            icon: const Icon(PhosphorIconsBold.downloadSimple),
-            label: const Text('PNG'),
+              },
+              icon: const Icon(PhosphorIconsBold.downloadSimple),
+              label: const Text('PNG'),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(tr('Close', 'إغلاق')),
+          Magnetic(
+            child: TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(tr('Close', 'إغلاق')),
+            ),
           ),
         ],
       ),
@@ -622,13 +639,15 @@ extension Forms on SchoolState {
       spacing: 6,
       children: [
         for (final k in catalogKeys)
-          ChoiceChip(
-            label: Text(label(k)),
-            selected: kind == k,
-            onSelected: (_) => update(() {
-              kind = k;
-              draft = {};
-            }),
+          Magnetic(
+            child: ChoiceChip(
+              label: Text(label(k)),
+              selected: kind == k,
+              onSelected: (_) => update(() {
+                kind = k;
+                draft = {};
+              }),
+            ),
           ),
       ],
     ),
@@ -661,9 +680,11 @@ extension Forms on SchoolState {
       icon: PhosphorIconsBold.check,
     ),
     if (draft.isNotEmpty)
-      TextButton(
-        onPressed: () => update(() => draft = {}),
-        child: Text(label('cancel')),
+      Magnetic(
+        child: TextButton(
+          onPressed: () => update(() => draft = {}),
+          child: Text(label('cancel')),
+        ),
       ),
     ...listing(
       rows(kind).map(
@@ -672,14 +693,16 @@ extension Forms on SchoolState {
             title: Text(catalogText(a)),
             leading: const Icon(PhosphorIconsBold.pencilSimple),
             onTap: () => update(() => draft = {...a}),
-            trailing: IconButton(
-              icon: const Icon(PhosphorIconsBold.trash),
-              onPressed: () => run(() async {
-                if (await confirm(ctx, 'remove', catalogText(a))) {
-                  await commit('remove', {'kind': kind, ...a});
-                  draft = {};
-                }
-              }),
+            trailing: Magnetic(
+              child: IconButton(
+                icon: const Icon(PhosphorIconsBold.trash),
+                onPressed: () => run(() async {
+                  if (await confirm(ctx, 'remove', catalogText(a))) {
+                    await commit('remove', {'kind': kind, ...a});
+                    draft = {};
+                  }
+                }),
+              ),
             ),
           ),
         ),
@@ -873,31 +896,38 @@ extension Forms on SchoolState {
       Wrap(
         spacing: 8,
         children: [
-          OutlinedButton.icon(
-            onPressed: () =>
-                run(() => download('template.csv', utf8.encode('$header\n'))),
-            icon: const Icon(PhosphorIconsBold.downloadSimple),
-            label: Text(tr('CSV template', 'نموذج CSV')),
+          Magnetic(
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  run(() => download('template.csv', utf8.encode('$header\n'))),
+              icon: const Icon(PhosphorIconsBold.downloadSimple),
+              label: Text(tr('CSV template', 'نموذج CSV')),
+            ),
           ),
-          OutlinedButton.icon(
-            onPressed: () => run(() async {
-              final f = await FilePicker.platform.pickFiles(
-                type: FileType.custom,
-                allowedExtensions: ['csv'],
-                withData: true,
-              );
-              if (f != null) {
-                if (f.files.single.size > 100000) throw 'csv';
-                try {
-                  draft = {...draft, 'csv': utf8.decode(f.files.single.bytes!)};
-                  reset();
-                } catch (_) {
-                  throw 'csv';
+          Magnetic(
+            child: OutlinedButton.icon(
+              onPressed: () => run(() async {
+                final f = await FilePicker.platform.pickFiles(
+                  type: FileType.custom,
+                  allowedExtensions: ['csv'],
+                  withData: true,
+                );
+                if (f != null) {
+                  if (f.files.single.size > 100000) throw 'csv';
+                  try {
+                    draft = {
+                      ...draft,
+                      'csv': utf8.decode(f.files.single.bytes!),
+                    };
+                    reset();
+                  } catch (_) {
+                    throw 'csv';
+                  }
                 }
-              }
-            }),
-            icon: const Icon(PhosphorIconsBold.uploadSimple),
-            label: Text(tr('Import CSV', 'استيراد CSV')),
+              }),
+              icon: const Icon(PhosphorIconsBold.uploadSimple),
+              label: Text(tr('Import CSV', 'استيراد CSV')),
+            ),
           ),
         ],
       ),

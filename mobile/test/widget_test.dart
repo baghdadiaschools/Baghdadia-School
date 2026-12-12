@@ -186,8 +186,18 @@ void main() {
         await tester.pumpAndSettle();
       }
       await drawerSettings('الإعدادات');
-      await tester.ensureVisible(find.text('English'));
-      await tester.tap(find.text('English'));
+      await tester.ensureVisible(
+        find.descendant(
+          of: find.byKey(const ValueKey('preferences-sheet')),
+          matching: find.text('English'),
+        ),
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('preferences-sheet')),
+          matching: find.text('English'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(
         Directionality.of(tester.element(find.text('Settings').first)),

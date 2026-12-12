@@ -141,21 +141,25 @@ extension Features on SchoolState {
                 if (admin || mine && !student)
                   Wrap(
                     children: [
-                      TextButton(
-                        onPressed: () => go(
-                          'post',
-                          back: page,
-                          data: {...p, 'existing': p['files'], 'files': []},
+                      Magnetic(
+                        child: TextButton(
+                          onPressed: () => go(
+                            'post',
+                            back: page,
+                            data: {...p, 'existing': p['files'], 'files': []},
+                          ),
+                          child: Text(label('edit')),
                         ),
-                        child: Text(label('edit')),
                       ),
-                      TextButton(
-                        onPressed: () => run(() async {
-                          if (await confirm(ctx, 'withdraw', p['title'])) {
-                            await commit('withdraw', {'id': p['id']});
-                          }
-                        }),
-                        child: Text(label('withdraw')),
+                      Magnetic(
+                        child: TextButton(
+                          onPressed: () => run(() async {
+                            if (await confirm(ctx, 'withdraw', p['title'])) {
+                              await commit('withdraw', {'id': p['id']});
+                            }
+                          }),
+                          child: Text(label('withdraw')),
+                        ),
                       ),
                     ],
                   ),

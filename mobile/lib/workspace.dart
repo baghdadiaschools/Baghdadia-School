@@ -134,59 +134,66 @@ extension Workspace on SchoolState {
         padding: const EdgeInsets.only(bottom: 5),
         child: Semantics(
           selected: current,
-          child: AnimatedContainer(
-            duration: reduced ? Duration.zero : Ui.shift,
-            decoration: BoxDecoration(
-              color: current
-                  ? ctx.colors.secondaryContainer
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
+          child: Magnetic(
+            child: AnimatedContainer(
+              duration: reduced ? Duration.zero : Ui.shift,
+              decoration: BoxDecoration(
+                color: current
+                    ? ctx.colors.secondaryContainer
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(13),
-                onTap: busy ? null : () => select(k),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(5, 12, 12, 12),
-                  child: Row(
-                    children: [
-                      AnimatedContainer(
-                        duration: reduced ? Duration.zero : Ui.shift,
-                        width: 4,
-                        height: current ? 24 : 0,
-                        decoration: BoxDecoration(
-                          color: current ? gold : Colors.transparent,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      const SizedBox(width: 11),
-                      badge(
-                        count(k),
-                        Icon(
-                          k == 'home'
-                              ? PhosphorIconsBold.squaresFour
-                              : k == 'news'
-                              ? PhosphorIconsBold.newspaper
-                              : icons[k],
-                          size: 21,
-                          color: color,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: TextStyle(
-                            fontWeight: current
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: color,
-                            height: 1.5,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(13),
+                  onTap: busy ? null : () => select(k),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      5,
+                      12,
+                      12,
+                      12,
+                    ),
+                    child: Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: reduced ? Duration.zero : Ui.shift,
+                          width: 4,
+                          height: current ? 24 : 0,
+                          decoration: BoxDecoration(
+                            color: current ? gold : Colors.transparent,
+                            borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 11),
+                        badge(
+                          count(k),
+                          Icon(
+                            k == 'home'
+                                ? PhosphorIconsBold.squaresFour
+                                : k == 'news'
+                                ? PhosphorIconsBold.newspaper
+                                : icons[k],
+                            size: 21,
+                            color: color,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            name,
+                            style: TextStyle(
+                              fontWeight: current
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: color,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -218,10 +225,12 @@ extension Workspace on SchoolState {
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
-                    icon: const Icon(PhosphorIconsBold.x),
-                    onPressed: () => workspaceKey.currentState?.closeDrawer(),
+                  Magnetic(
+                    child: IconButton(
+                      tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
+                      icon: const Icon(PhosphorIconsBold.x),
+                      onPressed: () => workspaceKey.currentState?.closeDrawer(),
+                    ),
                   ),
                 ],
               ),
@@ -304,13 +313,15 @@ extension Workspace on SchoolState {
           SizedBox.square(
             dimension: 48,
             child: Builder(
-              builder: (sc) => IconButton(
-                tooltip: MaterialLocalizations.of(sc).openAppDrawerTooltip,
-                icon: const Icon(PhosphorIconsBold.list),
-                onPressed: () {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  Scaffold.of(sc).openDrawer();
-                },
+              builder: (sc) => Magnetic(
+                child: IconButton(
+                  tooltip: MaterialLocalizations.of(sc).openAppDrawerTooltip,
+                  icon: const Icon(PhosphorIconsBold.list),
+                  onPressed: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    Scaffold.of(sc).openDrawer();
+                  },
+                ),
               ),
             ),
           ),
@@ -320,7 +331,10 @@ extension Workspace on SchoolState {
             const SizedBox(width: 12),
           ],
           if (page != 'home')
-            SizedBox.square(dimension: 48, child: BackButton(onPressed: back)),
+            SizedBox.square(
+              dimension: 48,
+              child: Magnetic(child: BackButton(onPressed: back)),
+            ),
           Expanded(
             child: !compact && page == 'home'
                 ? Column(
@@ -333,21 +347,28 @@ extension Workspace on SchoolState {
                 : Text(title, style: compact ? Ui.strong : Ui.heading),
           ),
           if (!compact)
-            IconButton(
-              tooltip: tr('Refresh', 'تحديث'),
-              onPressed: refreshPage,
-              icon: const Icon(PhosphorIconsBold.arrowClockwise, size: 21),
+            Magnetic(
+              child: IconButton(
+                tooltip: tr('Refresh', 'تحديث'),
+                onPressed: refreshPage,
+                icon: const Icon(PhosphorIconsBold.arrowClockwise, size: 21),
+              ),
             ),
           SizedBox.square(
             dimension: 48,
-            child: IconButton(
-              tooltip: tr('Notifications and updates', 'التنبيهات والمستجدات'),
-              key: const ValueKey('show-alerts'),
-              icon: badge(pending, const Icon(PhosphorIconsBold.bell)),
-              onPressed: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                workspaceKey.currentState?.openEndDrawer();
-              },
+            child: Magnetic(
+              child: IconButton(
+                tooltip: tr(
+                  'Notifications and updates',
+                  'التنبيهات والمستجدات',
+                ),
+                key: const ValueKey('show-alerts'),
+                icon: badge(pending, const Icon(PhosphorIconsBold.bell)),
+                onPressed: () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  workspaceKey.currentState?.openEndDrawer();
+                },
+              ),
             ),
           ),
           if (!compact)
@@ -375,32 +396,35 @@ extension Workspace on SchoolState {
             ),
           SizedBox(
             width: compact ? 44 : 76,
-            child: PopupMenuButton<String>(
-              tooltip: label('account'),
-              onSelected: (k) {
-                if (k == 'logout') {
-                  signOut(ctx);
-                } else {
-                  navigate(k);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'settings',
-                  child: Text(label('settings')),
-                ),
-                PopupMenuItem(value: 'logout', child: Text(label('logout'))),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Row(
-                  children: [
-                    avatar(me['name'], size: compact ? 32 : 38),
-                    if (!compact) ...[
-                      const SizedBox(width: 6),
-                      const Icon(PhosphorIconsBold.caretDown, size: 19),
+            child: Magnetic(
+              child: PopupMenuButton<String>(
+                key: const ValueKey('profile-menu'),
+                tooltip: label('account'),
+                onSelected: (k) {
+                  if (k == 'logout') {
+                    signOut(ctx);
+                  } else {
+                    navigate(k);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'settings',
+                    child: Text(label('settings')),
+                  ),
+                  PopupMenuItem(value: 'logout', child: Text(label('logout'))),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Row(
+                    children: [
+                      avatar(me['name'], size: compact ? 32 : 38),
+                      if (!compact) ...[
+                        const SizedBox(width: 6),
+                        const Icon(PhosphorIconsBold.caretDown, size: 19),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -425,8 +449,15 @@ extension Workspace on SchoolState {
         : 24.0;
     final bottom = MediaQuery.paddingOf(ctx).bottom;
     final clearance = badgeExtent(ctx) + bottom + 26;
-    final reserve =
-        page == 'thread' || MediaQuery.viewInsetsOf(ctx).bottom > 0 || form;
+    final reserve = page == 'thread' || MediaQuery.viewInsetsOf(ctx).bottom > 0;
+    final route = page;
+    final floatInset = bottom + 12;
+    final pillHeight = badgeExtent(ctx);
+    final isDark = switch (prefs['theme']) {
+      'dark' => true,
+      'light' => false,
+      _ => MediaQuery.platformBrightnessOf(ctx) == Brightness.dark,
+    };
     final content = KeyedSubtree(
       key: ValueKey(page),
       child: page == 'thread'
@@ -443,40 +474,68 @@ extension Workspace on SchoolState {
                         ? 840
                         : 1200,
                   ),
-                  child: ListView(
+                  child: CustomScrollView(
                     clipBehavior: home ? Clip.none : Clip.hardEdge,
                     key: home
                         ? PageStorageKey("home-${me['id']}")
                         : ValueKey('list-$page'),
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
-                      gutter,
-                      gutter,
-                      gutter,
-                      reserve ? gutter : clearance + 10,
-                    ),
-                    children: [
-                      if (form)
-                        Panel(
-                          stackOf([
-                            Row(
-                              children: [
-                                Glyph(
-                                  icons[previous] ??
-                                      PhosphorIconsBold.notePencil,
-                                  0,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(child: Text(title, style: Ui.title)),
-                              ],
-                            ),
-                            const Divider(),
-                            ...body(ctx),
-                          ], gap: 10),
-                          padding: compact ? 16 : 24,
-                        )
-                      else
-                        ...body(ctx),
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          gutter,
+                          gutter,
+                          gutter,
+                          reserve ? gutter : 24,
+                        ),
+                        sliver: SliverList.list(
+                          children: [
+                            if (form)
+                              Panel(
+                                stackOf([
+                                  Row(
+                                    children: [
+                                      Glyph(
+                                        icons[previous] ??
+                                            PhosphorIconsBold.notePencil,
+                                        0,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(title, style: Ui.title),
+                                      ),
+                                    ],
+                                  ),
+                                  const Divider(),
+                                  ...body(ctx),
+                                ], gap: 10),
+                                padding: compact ? 16 : 24,
+                              )
+                            else
+                              ...body(ctx),
+                          ],
+                        ),
+                      ),
+                      if (!reserve)
+                        SliverLayoutBuilder(
+                          builder: (footer, constraints) {
+                            // A departing route can still lay out during the crossfade.
+                            if (route == page) {
+                              dock.align(
+                                Scrollable.of(footer).position,
+                                constraints.remainingPaintExtent -
+                                    pillHeight -
+                                    floatInset,
+                              );
+                            }
+                            return SliverToBoxAdapter(
+                              child: SizedBox(
+                                key: const ValueKey('pill-dock'),
+                                height: pillHeight + floatInset + 44,
+                              ),
+                            );
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -519,11 +578,15 @@ extension Workspace on SchoolState {
                 children: [
                   ListTile(
                     title: Text(label('alerts'), style: Ui.title),
-                    trailing: IconButton(
-                      tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
-                      onPressed: () =>
-                          workspaceKey.currentState?.closeEndDrawer(),
-                      icon: const Icon(PhosphorIconsBold.x),
+                    trailing: Magnetic(
+                      child: IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          ctx,
+                        ).closeButtonTooltip,
+                        onPressed: () =>
+                            workspaceKey.currentState?.closeEndDrawer(),
+                        icon: const Icon(PhosphorIconsBold.x),
+                      ),
                     ),
                   ),
                   const Divider(),
@@ -599,20 +662,36 @@ extension Workspace on SchoolState {
                     ),
                   ),
                 ),
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  bottom: bottom + 12,
-                  child: Center(
-                    child: enter(
-                      SettingsPill(
-                        label: label('settings'),
-                        open: busy ? null : settings,
-                        reduced: reduced,
-                      ),
-                      0,
+                Flow(
+                  delegate: PillPosition(dock, floatInset, reserve),
+                  children: [
+                    SettingsPill(
+                      dock: reserve ? null : dock,
+                      arabic: ar,
+                      dark: isDark,
+                      themeHint: isDark
+                          ? tr(
+                              'Switch to light mode',
+                              'التبديل إلى الوضع الفاتح',
+                            )
+                          : tr(
+                              'Switch to dark mode',
+                              'التبديل إلى الوضع الداكن',
+                            ),
+                      switchLanguage: busy && !savingPrefs
+                          ? null
+                          : () {
+                              fx('tap');
+                              savePref('lang', ar ? 'en' : 'ar');
+                            },
+                      switchTheme: busy && !savingPrefs
+                          ? null
+                          : () {
+                              fx('tap');
+                              savePref('theme', isDark ? 'light' : 'dark');
+                            },
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -670,30 +749,34 @@ extension Workspace on SchoolState {
               icon: const Icon(PhosphorIconsBold.arrowRight),
               iconAlignment: IconAlignment.end,
             ),
-            OutlinedButton.icon(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      final scan = await Navigator.push<String>(
-                        ctx,
-                        MaterialPageRoute(builder: (_) => Scanner(ar: ar)),
-                      );
-                      if (scan != null) {
-                        fx('scan');
-                        await login(scan);
-                      }
-                    },
-              icon: const Icon(PhosphorIconsBold.qrCode),
-              label: Text(tr('Scan QR code', 'مسح رمز QR')),
+            Magnetic(
+              child: OutlinedButton.icon(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final scan = await Navigator.push<String>(
+                          ctx,
+                          MaterialPageRoute(builder: (_) => Scanner(ar: ar)),
+                        );
+                        if (scan != null) {
+                          fx('scan');
+                          await login(scan);
+                        }
+                      },
+                icon: const Icon(PhosphorIconsBold.qrCode),
+                label: Text(tr('Scan QR code', 'مسح رمز QR')),
+              ),
             ),
           ],
           if (busy) const LinearProgressIndicator(),
           if (problem.isNotEmpty)
             Text(problem, style: TextStyle(color: ctx.colors.error)),
-          TextButton.icon(
-            onPressed: () => update(() => prefs['lang'] = ar ? 'en' : 'ar'),
-            icon: const Icon(PhosphorIconsBold.translate),
-            label: Text(ar ? 'English' : 'العربية'),
+          Magnetic(
+            child: TextButton.icon(
+              onPressed: () => update(() => prefs['lang'] = ar ? 'en' : 'ar'),
+              icon: const Icon(PhosphorIconsBold.translate),
+              label: Text(ar ? 'English' : 'العربية'),
+            ),
           ),
         ]),
         padding: large ? 36 : 24,
@@ -840,13 +923,15 @@ extension Preferences on SchoolState {
                       ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(label('settings'), style: Ui.title)),
-                      IconButton(
-                        key: const ValueKey('close-settings'),
-                        onPressed: () => Navigator.pop(ctx),
-                        tooltip: MaterialLocalizations.of(
-                          ctx,
-                        ).closeButtonTooltip,
-                        icon: const Icon(PhosphorIconsBold.x, size: 20),
+                      Magnetic(
+                        child: IconButton(
+                          key: const ValueKey('close-settings'),
+                          onPressed: () => Navigator.pop(ctx),
+                          tooltip: MaterialLocalizations.of(
+                            ctx,
+                          ).closeButtonTooltip,
+                          icon: const Icon(PhosphorIconsBold.x, size: 20),
+                        ),
                       ),
                     ],
                   ),
@@ -890,16 +975,18 @@ extension Preferences on SchoolState {
         runSpacing: 6,
         children: [
           for (final v in options)
-            ChoiceChip(
-              label: Text(
-                v == 'ar'
-                    ? 'العربية'
-                    : v == 'en'
-                    ? 'English'
-                    : label(v),
+            Magnetic(
+              child: ChoiceChip(
+                label: Text(
+                  v == 'ar'
+                      ? 'العربية'
+                      : v == 'en'
+                      ? 'English'
+                      : label(v),
+                ),
+                selected: (prefs[k] ?? options.first) == v,
+                onSelected: (_) => savePref(k, v),
               ),
-              selected: (prefs[k] ?? options.first) == v,
-              onSelected: (_) => savePref(k, v),
             ),
         ],
       ),

@@ -8,6 +8,7 @@ import 'package:baghdadia/symbols.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show Drag, kTouchSlop;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -21,6 +22,7 @@ import 'package:video_player/video_player.dart';
 part 'school.dart';
 part 'design.dart';
 part 'motion.dart';
+part 'magnetic.dart';
 part 'surfaces.dart';
 part 'illustrations.dart';
 part 'overview.dart';
@@ -157,6 +159,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    dock.dispose();
     settingsRevision.dispose();
     timer?.cancel();
     video?.dispose();
@@ -173,6 +176,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     }
   }
 
+  final dock = PillDock();
   final settingsRevision = ValueNotifier(0);
   bool settingsOpen = false;
   void update([VoidCallback? f]) {
@@ -419,16 +423,41 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     }
     fx('login');
   });
-  Future<void> savePref(String k, dynamic v) => run(() async {
-    final r = await api.call('prefs', {
-      'prefs': {k: v},
+  final Data pendingPrefs = {};
+  bool savingPrefs = false;
+
+  /// Keep both switches responsive even if the other write is still in
+  /// flight. A late response must never replace a newer local selection.
+  Future<void> savePref(String k, dynamic v) async {
+    if (busy && !savingPrefs) return;
+    var confirmed = prefs;
+    pendingPrefs[k] = v;
+    if (k == 'lang' || k == 'theme') update(() => prefs = {...prefs, k: v});
+    if (savingPrefs) return;
+    savingPrefs = true;
+    await run(() async {
+      try {
+        while (pendingPrefs.isNotEmpty) {
+          final changes = {...pendingPrefs};
+          pendingPrefs.clear();
+          final r = await api.call('prefs', {'prefs': changes});
+          confirmed = r['prefs'];
+          update(() => prefs = {...confirmed, ...pendingPrefs});
+          if (widget.api == null) {
+            await vault.write(key: 'style', value: jsonEncode(confirmed));
+          }
+        }
+        if (k == 'sound' || k == 'volume') fx('tap');
+      } catch (_) {
+        pendingPrefs.clear();
+        update(() => prefs = confirmed);
+        rethrow;
+      } finally {
+        savingPrefs = false;
+      }
     });
-    update(() => prefs = r['prefs']);
-    if (widget.api == null) {
-      await vault.write(key: 'style', value: jsonEncode(prefs));
-    }
-    if (k == 'sound' || k == 'volume') fx('tap');
-  });
+  }
+
   void go(String p, {int? id, Data? data, String? back}) {
     if (p == 'settings') {
       settings();
@@ -479,7 +508,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
-        child: child!,
+        child: MagneticField(child: child!),
       ),
       theme: design(Brightness.light),
       darkTheme: design(Brightness.dark),
@@ -553,12 +582,14 @@ class _ScannerState extends State<Scanner> {
                     borderRadius: BorderRadius.circular(24),
                     child: MobileScanner(
                       errorBuilder: (ctx, e) => Center(
-                        child: TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: Text(
-                            widget.ar
-                                ? 'الكاميرا غير متاحة. اسمح باستخدامها في إعدادات الجهاز أو اضغط للإدخال اليدوي.'
-                                : 'Camera unavailable. Allow camera access in settings or tap for manual entry.',
+                        child: Magnetic(
+                          child: TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: Text(
+                              widget.ar
+                                  ? 'الكاميرا غير متاحة. اسمح باستخدامها في إعدادات الجهاز أو اضغط للإدخال اليدوي.'
+                                  : 'Camera unavailable. Allow camera access in settings or tap for manual entry.',
+                            ),
                           ),
                         ),
                       ),

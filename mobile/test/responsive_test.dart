@@ -537,7 +537,7 @@ void main() {
       }
     }
   }
-  testWidgets('Full motion, press, scroll reveal and fixed pill clearance', (
+  testWidgets('Full motion, press, scroll reveal and dock clearance', (
     t,
   ) async {
     t.view.devicePixelRatio = 1;
@@ -569,10 +569,10 @@ void main() {
     final badge = find.byType(SettingsPill);
     expect(
       find.descendant(of: badge, matching: find.byType(InkWell)),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     final rect = t.getRect(badge);
-    expect(rect.width, inInclusiveRange(140, 170));
+    expect(rect.width, inInclusiveRange(138, 195));
     expect(rect.height, inInclusiveRange(48, 56));
     expect(rect.bottom, lessThanOrEqualTo(844 - 24));
     expect(
@@ -603,12 +603,15 @@ void main() {
     }
     expect(shadow(badge), const Offset(3, 4));
     final press = find
-        .descendant(of: card, matching: find.byType(AnimatedScale))
+        .descendant(
+          of: card,
+          matching: find.byKey(const ValueKey("press-scale")),
+        )
         .first;
     final gesture = await t.startGesture(t.getCenter(card));
     await t.pump(const Duration(milliseconds: 135));
     await t.pump(const Duration(milliseconds: 130));
-    expect(t.widget<AnimatedScale>(press).scale, .96);
+    expect(t.widget<TweenAnimationBuilder<double>>(press).tween.end, .96);
     expect(shadow(card), const Offset(1, 1));
     expect(
       t
@@ -622,7 +625,7 @@ void main() {
     );
     await gesture.cancel();
     await t.pumpAndSettle();
-    expect(t.widget<AnimatedScale>(press).scale, 1);
+    expect(t.widget<TweenAnimationBuilder<double>>(press).tween.end, 1);
     final scroll = Scrollable.of(t.element(card)).position;
     expect(scroll.maxScrollExtent, greaterThan(50));
     scroll.jumpTo(scroll.maxScrollExtent);
@@ -631,8 +634,23 @@ void main() {
     await t.pump(const Duration(milliseconds: 82));
     expect(opacity('recent'), inExclusiveRange(0, 1));
     await t.pumpAndSettle();
-    expect(t.getRect(badge), rect);
-    expect(t.getBottomLeft(reveal('recent')).dy, lessThan(rect.top));
+    final dock = find.byKey(const ValueKey('pill-dock'));
+    expect(t.getTopLeft(badge).dy, t.getTopLeft(dock).dy);
+    expect(t.getTopLeft(badge).dy, rect.top - 44);
+    expect(
+      t.getBottomLeft(reveal('recent')).dy,
+      lessThan(t.getTopLeft(badge).dy),
+    );
+    for (final delta in [12.0, 43.0, 44.0, 45.0, 60.0, 44.0, 43.0, 20.0, 0.0]) {
+      scroll.jumpTo(scroll.maxScrollExtent - delta);
+      await t.pump();
+      expect(
+        t.getTopLeft(badge).dy,
+        closeTo(delta >= 44 ? rect.top : rect.top - 44 + delta, .01),
+      );
+      expect(t.getCenter(badge).dx, rect.center.dx);
+      expect(badge, findsOneWidget);
+    }
     scroll.jumpTo(0);
     await t.pumpAndSettle();
     scroll.jumpTo(scroll.maxScrollExtent);
@@ -642,37 +660,23 @@ void main() {
       find.descendant(of: card, matching: find.byType(BackdropFilter)),
       findsNothing,
     );
-    expect(
-      find.descendant(
-        of: badge,
-        matching: find.byIcon(PhosphorIconsBold.gearSix),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Settings'), findsOneWidget);
-    await t.tap(badge);
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('preferences-sheet')), findsOneWidget);
-    expect(s.page, 'home');
-    await Scrollable.ensureVisible(t.element(find.text('Dark')), alignment: .5);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Dark'));
+    expect(find.byIcon(PhosphorIconsBold.globe), findsOneWidget);
+    expect(find.text('عربي'), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsBold.moon), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('switch-appearance')));
     await t.pumpAndSettle();
     expect(api.preferences['theme'], 'dark');
-    await Scrollable.ensureVisible(
-      t.element(find.text('العربية')),
-      alignment: .5,
-    );
-    await t.pumpAndSettle();
-    await t.tap(find.text('العربية'));
+    expect(find.byIcon(PhosphorIconsBold.sun), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('switch-language')));
     await t.pumpAndSettle();
     expect(api.preferences['lang'], 'ar');
-    expect(
-      Directionality.of(
-        t.element(find.byKey(const ValueKey('preferences-sheet'))),
-      ),
-      TextDirection.rtl,
-    );
+    expect(find.text('English'), findsOneWidget);
+    expect(Directionality.of(t.element(badge)), TextDirection.rtl);
+    await t.tap(find.byKey(const ValueKey('profile-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('الإعدادات').last);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('preferences-sheet')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('close-settings')));
     await t.pumpAndSettle();
     expect(s.page, 'home');
@@ -704,7 +708,11 @@ void main() {
       lessThan(t.getTopLeft(find.byType(SettingsPill)).dy),
     );
     expect(t.getBottomLeft(find.byType(SettingsPill)).dy, lessThan(534));
-    await t.tap(find.byType(SettingsPill));
+    await t.tap(find.byKey(const ValueKey('switch-appearance')));
+    await t.pumpAndSettle();
+    expect(api.preferences['theme'], 'light');
+    expect(s.message.text, 'مرحباً');
+    s.settings();
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('preferences-sheet')), findsOneWidget);
     expect(

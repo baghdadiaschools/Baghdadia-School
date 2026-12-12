@@ -4,6 +4,16 @@ import 'package:flutter/widgets.dart';
 
 @staticIconProvider
 abstract final class PhosphorIconsBold {
+  static const globe = IconData(
+    0xe288,
+    fontFamily: 'PhosphorBold',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const moon = IconData(
+    0xe330,
+    fontFamily: 'PhosphorBold',
+    fontPackage: 'phosphor_flutter',
+  );
   static const arrowClockwise = IconData(
     0xe036,
     fontFamily: 'PhosphorBold',

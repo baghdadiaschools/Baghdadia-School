@@ -271,31 +271,40 @@ class _PressState extends State<Press> {
         : context.dark
         ? Ui.nightTiles[tile % 3]
         : Ui.tiles[tile % 6];
-    return AnimatedScale(
-      scale: down && !widget.reduced ? .96 : 1,
-      duration: widget.reduced
-          ? Duration.zero
-          : down
-          ? Ui.fast
-          : Ui.page,
-      curve: down ? Curves.easeOut : Curves.easeOutBack,
-      child: TactileSurface(
-        color: fill,
-        down: down,
-        focused: focused,
-        reduced: widget.reduced,
-        lift: active,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(Ui.corner),
-          onHover: (v) => setState(() => hover = v),
-          onFocusChange: (v) => setState(() => focused = v),
-          onHighlightChanged: (v) => setState(() => down = v),
-          onTap: widget.onTap,
-          child: _PressSignal(
-            down: down,
-            active: active,
-            reduced: widget.reduced,
-            child: widget.child,
+    return Magnetic(
+      card: true,
+      child: TweenAnimationBuilder<double>(
+        key: const ValueKey('press-scale'),
+        tween: Tween(end: down && !widget.reduced ? .96 : 1.0),
+        builder: (_, scale, child) => Transform.scale(
+          scale: scale,
+          transformHitTests: false,
+          child: child,
+        ),
+        duration: widget.reduced
+            ? Duration.zero
+            : down
+            ? Ui.fast
+            : Ui.page,
+        curve: down ? Curves.easeOut : Curves.easeOutBack,
+        child: TactileSurface(
+          color: fill,
+          down: down,
+          focused: focused,
+          reduced: widget.reduced,
+          lift: active,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Ui.corner),
+            onHover: (v) => setState(() => hover = v),
+            onFocusChange: (v) => setState(() => focused = v),
+            onHighlightChanged: (v) => setState(() => down = v),
+            onTap: widget.onTap,
+            child: _PressSignal(
+              down: down,
+              active: active,
+              reduced: widget.reduced,
+              child: widget.child,
+            ),
           ),
         ),
       ),

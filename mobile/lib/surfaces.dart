@@ -35,31 +35,44 @@ class TactileSurface extends StatelessWidget {
         : lift
         ? const Offset(0, -2)
         : Offset.zero;
-    return AnimatedContainer(
+    return TweenAnimationBuilder<Offset>(
+      tween: Tween(end: move),
       duration: quiet
           ? Duration.zero
           : down
           ? Ui.fast
           : Ui.shift,
       curve: Curves.easeOutCubic,
-      transform: Matrix4.translationValues(move.dx, move.dy, 0),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: edge,
-        boxShadow: [
-          BoxShadow(
-            color: context.stamp,
-            offset: down ? const Offset(1, 1) : const Offset(3, 4),
-          ),
-        ],
+      builder: (_, offset, child) => Transform.translate(
+        offset: offset,
+        transformHitTests: false,
+        child: child,
       ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: edge,
-        border: Border.all(color: outline, width: focused ? 3 : 2),
-      ),
-      child: ClipRRect(
-        borderRadius: edge,
-        child: Material(type: MaterialType.transparency, child: child),
+      child: AnimatedContainer(
+        duration: quiet
+            ? Duration.zero
+            : down
+            ? Ui.fast
+            : Ui.shift,
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: edge,
+          boxShadow: [
+            BoxShadow(
+              color: context.stamp,
+              offset: down ? const Offset(1, 1) : const Offset(3, 4),
+            ),
+          ],
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: edge,
+          border: Border.all(color: outline, width: focused ? 3 : 2),
+        ),
+        child: ClipRRect(
+          borderRadius: edge,
+          child: Material(type: MaterialType.transparency, child: child),
+        ),
       ),
     );
   }
@@ -105,28 +118,31 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: states,
-    builder: (context, child) => TactileSurface(
-      color: widget.onPressed == null ? Ui.powder : gold,
-      primary: true,
-      radius: 13,
-      down: states.value.contains(WidgetState.pressed),
-      focused: states.value.contains(WidgetState.focused),
-      child: child!,
+  Widget build(BuildContext context) => Magnetic(
+    enabled: widget.onPressed != null,
+    child: ListenableBuilder(
+      listenable: states,
+      builder: (context, child) => TactileSurface(
+        color: widget.onPressed == null ? Ui.powder : gold,
+        primary: true,
+        radius: 13,
+        down: states.value.contains(WidgetState.pressed),
+        focused: states.value.contains(WidgetState.focused),
+        child: child!,
+      ),
+      child: widget.icon == null
+          ? FilledButton(
+              statesController: states,
+              onPressed: widget.onPressed,
+              child: widget.child,
+            )
+          : FilledButton.icon(
+              statesController: states,
+              onPressed: widget.onPressed,
+              icon: widget.icon,
+              label: widget.child,
+              iconAlignment: widget.iconAlignment,
+            ),
     ),
-    child: widget.icon == null
-        ? FilledButton(
-            statesController: states,
-            onPressed: widget.onPressed,
-            child: widget.child,
-          )
-        : FilledButton.icon(
-            statesController: states,
-            onPressed: widget.onPressed,
-            icon: widget.icon,
-            label: widget.child,
-            iconAlignment: widget.iconAlignment,
-          ),
   );
 }

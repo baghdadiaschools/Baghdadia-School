@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:baghdadia/main.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'responsive_test.dart' show VisualApi, fonts;
@@ -11,13 +12,17 @@ import 'responsive_test.dart' show VisualApi, fonts;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(fonts);
-  testWidgets('Record dashboard scroll and settings gestures', (t) async {
+  testWidgets('Record hover, touch, docking and quick switches', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(390, 844);
     addTearDown(t.view.reset);
     final api = VisualApi('teacher')
       ..preferences = {'lang': 'en', 'theme': 'light', 'motion': 'full'};
     final key = GlobalKey();
+    final cursor = ValueNotifier<Offset?>(null);
+    final touch = ValueNotifier<Offset?>(null);
+    addTearDown(cursor.dispose);
+    addTearDown(touch.dispose);
     final directory = Directory('build/motion')..createSync(recursive: true);
     var index = 0;
     debugDisableShadows = false;
@@ -25,7 +30,16 @@ void main() {
       await t.pumpWidget(
         RepaintBoundary(
           key: key,
-          child: School(api: api),
+          child: Stack(
+            textDirection: TextDirection.ltr,
+            fit: StackFit.expand,
+            children: [
+              School(api: api),
+              IgnorePointer(
+                child: CustomPaint(painter: _Pointers(cursor, touch)),
+              ),
+            ],
+          ),
         ),
       );
       await t.pump();
@@ -50,53 +64,131 @@ void main() {
       }
 
       Future<void> swipe(double from, double to) async {
-        final gesture = await t.startGesture(Offset(191, from));
-        for (int j = 1; j <= 24; j++) {
-          final v = Curves.easeInOutCubic.transform(j / 24);
+        touch.value = Offset(108, from);
+        final gesture = await t.startGesture(touch.value!);
+        await frames(5);
+        for (int j = 1; j <= 41; j++) {
+          final v = Curves.easeInOutCubic.transform(j / 41);
+          touch.value = Offset(108, from + (to - from) * v);
           await gesture.moveTo(
-            Offset(191, from + (to - from) * v),
+            touch.value!,
             timeStamp: Duration(milliseconds: 33 * j),
           );
           await frames(1);
         }
-        await gesture.up(timeStamp: const Duration(milliseconds: 830));
+        await gesture.up(timeStamp: const Duration(milliseconds: 1400));
+        touch.value = null;
+        await frames(13);
       }
 
-      await frames(38);
+      Future<void> tapQuick(String id) async {
+        touch.value = t.getCenter(find.byKey(ValueKey(id)));
+        final g = await t.startGesture(touch.value!);
+        await frames(5);
+        await g.up();
+        touch.value = null;
+        await frames(25);
+      }
+
+      await frames(26);
       final tile = find.byKey(const ValueKey('square-assign'));
-      final press = await t.startGesture(t.getCenter(tile));
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(2, 218));
+      Future<void> hover(Offset end, int count) async {
+        final from = cursor.value ?? const Offset(2, 218);
+        for (int j = 1; j <= count; j++) {
+          cursor.value = Offset.lerp(
+            from,
+            end,
+            Curves.easeInOut.transform(j / count),
+          );
+          await mouse.moveTo(cursor.value!);
+          await frames(1);
+        }
+      }
+
+      final edge = t.getRect(tile).centerRight + const Offset(5, 0);
+      await hover(edge, 20);
       await frames(6);
-      await press.cancel();
-      await frames(11);
+      await hover(edge + const Offset(63, -58), 13);
+      await hover(const Offset(390, 236), 14);
+      await mouse.removePointer();
+      cursor.value = null;
+      await frames(9);
       final badge = find.byType(SettingsPill);
       final start = t.getCenter(badge);
-      await swipe(715, 166);
-      await frames(22);
-      expect(t.getCenter(badge), start);
+      await swipe(720, 213);
+      expect(t.getCenter(badge).dy, lessThan(start.dy));
+      expect(
+        t.getTopLeft(badge).dy,
+        closeTo(t.getTopLeft(find.byKey(const ValueKey('pill-dock'))).dy, .1),
+      );
       expect(
         t.getBottomLeft(find.byKey(const ValueKey('recent'))).dy,
         lessThan(t.getTopLeft(badge).dy),
       );
-      await swipe(168, 718);
-      await frames(13);
-      final gear = await t.startGesture(start);
-      await frames(5);
-      await gear.up();
-      await frames(30);
-      await t.tap(find.text('Dark'));
-      await frames(26);
-      await t.tap(find.text('العربية'));
-      await frames(25);
-      await t.tap(find.byKey(const ValueKey('close-settings')));
-      await frames(40);
+      await tapQuick('switch-appearance');
+      await tapQuick('switch-language');
+      await swipe(133, 712);
+      expect(t.getCenter(badge).dy, start.dy);
+      await frames(22);
       expect(api.preferences['lang'], 'ar');
       expect(api.preferences['theme'], 'dark');
-      expect(find.text('الإعدادات'), findsOneWidget);
-      expect(index, 264);
+      expect(find.text('English'), findsOneWidget);
+      expect(index, 288);
       await t.pumpWidget(const SizedBox.shrink());
       await t.pumpAndSettle();
     } finally {
       debugDisableShadows = true;
     }
   }, timeout: const Timeout(Duration(minutes: 4)));
+}
+
+// Recording only. These indicators follow the coordinates sent to Flutter.
+class _Pointers extends CustomPainter {
+  _Pointers(this.cursor, this.touch)
+    : super(repaint: Listenable.merge([cursor, touch]));
+  final ValueNotifier<Offset?> cursor, touch;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mouse = cursor.value;
+    final finger = touch.value;
+    if (mouse != null) {
+      final path = Path()
+        ..moveTo(0, 0)
+        ..lineTo(1, 21)
+        ..lineTo(6, 16)
+        ..lineTo(10, 24)
+        ..lineTo(14, 22)
+        ..lineTo(10, 14)
+        ..lineTo(18, 14)
+        ..close();
+      canvas.save();
+      canvas.translate(mouse.dx, mouse.dy);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = snow
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(path, Paint()..color = ink);
+      canvas.restore();
+    }
+    if (finger != null) {
+      canvas.drawCircle(finger, 13, Paint()..color = const Color(0x55274688));
+      canvas.drawCircle(
+        finger,
+        13,
+        Paint()
+          ..color = snow
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Pointers old) => false;
 }
