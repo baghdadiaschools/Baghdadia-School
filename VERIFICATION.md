@@ -2,7 +2,7 @@
 
 ## Responsive redesign
 
-- All 30 Flutter tests passed. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. The tests check square action buttons in two mirrored columns, tap the first button, and open and close both drawers at each width. At 390 pixels the admin tests also drag inwards from both edges with Arabic and English selected. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
+- All 32 Flutter tests passed. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. The tests check square action buttons in two mirrored columns, tap the first button, and open and close both drawers at each width. At 390 pixels the admin tests also drag inwards from both edges with Arabic and English selected. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
 - A full-motion phone test samples staggered opacity values, holds and cancels a press, checks the icon rotation and scale targets, scrolls a hidden section into view, and checks that its reveal does not repeat. It checks opaque tile fills, 2 px borders, crisp shadow offsets, absence of backdrop filters, badge size and position with a simulated bottom safe area, last item clearance, and scroll restoration after visiting settings. A separate test checks primary button displacement and release, and verifies that badge feedback runs only on a count change with motion enabled. These tests do not measure frame rate.
 - The additional phone test focuses the Arabic message composer with 150% text and a simulated keyboard. It checks that the input stays above the settings control and both remain above the keyboard.
 - The release web build and HTTP/PostgreSQL suite passed, including a separate live Flutter HTTP client test. New checks cover recorded, absent and missing totals and limit activity summaries to administrators. Activity contains only editor name, action and timestamp.
@@ -18,6 +18,12 @@ The optional motion capture uses a Flutter widget test with a simulated clock at
 flutter test --no-pub test/record_motion.dart
 ffmpeg -framerate 30 -i build/motion/%04d.png -frames:v 288 -pix_fmt yuv420p -c:v libx264 -crf 17 -movflags +faststart -an build/Baghdadia.mp4
 ```
+
+## QR reader
+
+The in-app browser loaded the release site with a local test fixture. The saved-image reader decoded a PNG rendered from the Flutter credential dialog. A rotated copy on a canvas provided a simulated camera stream. The scanner recognized it, stopped the track and authenticated a test teacher against the disposable PostgreSQL database. The Chrome Flutter test runner stalled during initialization, so this check used the release bundle. Physical phone cameras, gallery selection and PNG download dialogs still require testing.
+
+To reproduce, run the Flutter tests and web build below, then run `node test.mjs --web --qr-ui` from server. Open the loopback test URL it prints and select Scan QR code within two minutes. The fixture is installed only by the optional test runner.
 
 ## Test environment
 

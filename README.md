@@ -95,6 +95,8 @@ For iOS configure provisioning and signing in Xcode on macOS. Run `flutter build
 
 ## Operational defaults
 
+- On the sign-in page, scan the entire QR including the white margin. If the camera struggles to focus, choose the saved PNG using **Choose QR image** (اختيار صورة الرمز), or type the text below the QR. Treat the image like the code itself. Opening the card in another browser does not transfer enrollment.
+- The web reader uses the jsQR dependency served by the same Node host at `/qr-reader.js`. Keep `/qr-reader-license.txt` available alongside it. Camera frames and selected files are decoded on the device. The native app uses mobile_scanner. A deployment of the web client needs the routes in server/host.mjs.
 - Manual and scanned codes use one login endpoint. A QR contains only the code. The database stores a keyed lookup and salted scrypt verifier. The server limits failed attempts by IP over five minutes.
 - The device creates a 256-bit secret in platform secure storage. The server serializes login on the account and checks keyed digests of both session and device proof on every authenticated call. Sessions expire after 30 days. A new login replaces the old session. Logout retains enrollment.
 - Reinstallation may lose the secret or retain it in Keychain. Compromise, rooting or cloning can expose credentials. Possession of the secret cannot prove physical hardware identity. Remote revocation cannot erase previously downloaded data.

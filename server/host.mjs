@@ -1,6 +1,8 @@
 import { app, migrate, pool, bootstrap } from "./main.mjs";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { createRequire } from "node:module";
+const resolve = createRequire(import.meta.url).resolve;
 
 export async function prepareWebsite() {
   await migrate();
@@ -18,6 +20,10 @@ export async function prepareWebsite() {
     await pool.query("select 1 from migrations where version=1");
     res.set("Cache-Control", "no-store").json({ ready: true });
   });
+  app.get("/qr-reader.js", (_req, res) => res.sendFile(resolve("jsqr")));
+  app.get("/qr-reader-license.txt", (_req, res) =>
+    res.type("text/plain").sendFile(resolve("jsqr/LICENSE")),
+  );
   app.use(
     express.static(
       fileURLToPath(new URL("../mobile/build/web/", import.meta.url)),

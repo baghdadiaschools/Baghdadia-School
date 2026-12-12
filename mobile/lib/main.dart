@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'camera_stub.dart' if (dart.library.js_interop) 'camera_web.dart';
 import 'sound_stub.dart' if (dart.library.js_interop) 'sound_web.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -20,6 +21,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:video_player/video_player.dart';
 part 'school.dart';
+part 'scanner.dart';
 part 'design.dart';
 part 'motion.dart';
 part 'magnetic.dart';
@@ -347,7 +349,9 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
         .catchError((_) {});
   }
 
-  String error(Object e) => labels.containsKey('$e')
+  String error(Object e) => e == 'qrImage'
+      ? imageProblem(ar)
+      : labels.containsKey('$e')
       ? label('$e')
       : tr(
           'Connection failed. Check your network and try again.',
@@ -545,79 +549,4 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       ),
     );
   }
-}
-
-class Scanner extends StatefulWidget {
-  final bool ar;
-  const Scanner({super.key, required this.ar});
-  @override
-  State<Scanner> createState() => _ScannerState();
-}
-
-class _ScannerState extends State<Scanner> {
-  bool read = false;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.ar ? 'مسح الرمز' : 'Scan code')),
-    backgroundColor: navy,
-    body: SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              widget.ar
-                  ? 'ضع رمز الدخول في وسط الإطار'
-                  : 'Center your login QR code in the frame',
-              style: const TextStyle(color: Colors.white, fontSize: 17),
-            ),
-          ),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 540),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: MobileScanner(
-                      errorBuilder: (ctx, e) => Center(
-                        child: Magnetic(
-                          child: TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(
-                              widget.ar
-                                  ? 'الكاميرا غير متاحة. اسمح باستخدامها في إعدادات الجهاز أو اضغط للإدخال اليدوي.'
-                                  : 'Camera unavailable. Allow camera access in settings or tap for manual entry.',
-                            ),
-                          ),
-                        ),
-                      ),
-                      onDetect: (capture) {
-                        final value = capture.barcodes.firstOrNull?.rawValue;
-                        if (!read && value != null) {
-                          read = true;
-                          Navigator.pop(context, value);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: PrimaryButton.icon(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(PhosphorIconsBold.keyboard),
-              label: Text(
-                widget.ar ? 'إدخال الرمز يدوياً' : 'Enter code manually',
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }

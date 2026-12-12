@@ -18,18 +18,9 @@ app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
-        "script-src": [
-          "'self'",
-          "'wasm-unsafe-eval'",
-          "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/",
-        ],
+        "script-src": ["'self'", "'wasm-unsafe-eval'"],
         "worker-src": ["'self'", "blob:"],
-        "connect-src": [
-          "'self'",
-          "blob:",
-          "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/",
-          "https://fonts.gstatic.com",
-        ],
+        "connect-src": ["'self'", "blob:", "https://fonts.gstatic.com"],
         "media-src": ["'self'", "blob:"],
         "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
         "img-src": ["'self'", "data:", "blob:"],

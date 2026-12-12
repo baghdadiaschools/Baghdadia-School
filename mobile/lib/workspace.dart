@@ -767,6 +767,28 @@ extension Workspace on SchoolState {
                 label: Text(tr('Scan QR code', 'مسح رمز QR')),
               ),
             ),
+            Magnetic(
+              child: TextButton.icon(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        String? value;
+                        await run(() async {
+                          try {
+                            value = await pickQrImage();
+                          } catch (_) {
+                            throw 'qrImage';
+                          }
+                        });
+                        if (mounted && value != null) {
+                          fx('scan');
+                          await login(value!);
+                        }
+                      },
+                icon: const Icon(PhosphorIconsBold.downloadSimple),
+                label: Text(imageHint(ar)),
+              ),
+            ),
           ],
           if (busy) const LinearProgressIndicator(),
           if (problem.isNotEmpty)

@@ -86,11 +86,18 @@ try {
       "/main.dart.js",
       "/assets/assets/intro.mp4",
       "/sounds.js",
+      "/qr.js",
+      "/qr-reader.js",
+      "/qr-reader-license.txt",
     ])
       assert.equal((await fetch(url + path, { method: "HEAD" })).status, 200);
     for (const path of ["/.env", "/server/main.mjs", "/001.sql"])
       assert.equal((await fetch(url + path)).status, 404);
     await a("login", { code: initial });
+    if (process.argv.includes("--qr-ui")) {
+      const { verifyCamera } = await import("./qr-browser-test.mjs");
+      await verifyCamera(app, url, a, pool);
+    }
     await pool.query("update accounts set name='Principal' where id=1");
     console.log(
       "PASS release website, DB health, private file isolation and initial admin login",

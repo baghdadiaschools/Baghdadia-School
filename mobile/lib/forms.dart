@@ -522,10 +522,15 @@ extension Forms on SchoolState {
                           person['school_id'],
                           textDirection: TextDirection.ltr,
                         ),
-                        QrImageView(
-                          data: value,
-                          size: 190,
-                          backgroundColor: Colors.white,
+                        SizedBox.square(
+                          dimension: 220,
+                          child: QrImageView(
+                            data: value,
+                            size: 220,
+                            padding: const EdgeInsets.all(28),
+                            errorCorrectionLevel: QrErrorCorrectLevel.M,
+                            backgroundColor: Colors.white,
+                          ),
                         ),
                         Text(
                           value,
