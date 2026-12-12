@@ -48,13 +48,12 @@ class SchoolIcon extends StatelessWidget {
         child: Icon(
           icons[feature]!,
           size: size,
-          color: context.tone(switch (feature) {
-            'grades' || 'manage' || 'broadcast' => 2,
-            'students' || 'messages' || 'send' => 3,
-            'history' || 'attendance' || 'homework' => 1,
-            'office' || 'schedule' => 5,
-            _ => 0,
-          }),
+          color: switch (feature) {
+            'grades' ||
+            'manage' => context.dark ? gold : const Color(0xffaa6500),
+            _ =>
+              context.dark ? const Color(0xffa6cdff) : const Color(0xff1349b3),
+          },
         ),
       ),
     );
@@ -72,16 +71,50 @@ class BannerSky extends CustomPainter {
       c.translate(s.width, 0);
       c.scale(-1, 1);
     }
-    final p = Paint()..color = const Color(0x13ffffff);
-    c.drawCircle(Offset(s.width * .96, s.height * 1.18), s.width * .47, p);
-    c.drawCircle(Offset(s.width * .88, -10), s.width * .15, p);
-    for (final o in [Offset(s.width * .7, 21), Offset(s.width * .93, 46)]) {
+    final w = s.width, h = s.height;
+    final p = Paint();
+    c.drawRect(
+      Offset.zero & s,
       p
-        ..color = const Color(0xaaffee97)
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round;
-      c.drawLine(o - const Offset(3, 0), o + const Offset(3, 0), p);
-      c.drawLine(o - const Offset(0, 3), o + const Offset(0, 3), p);
-    }
+        ..shader = ui.Gradient.radial(Offset(w * .93, h * .78), w * .51, [
+          const Color(0x6298dfff),
+          const Color(0x001370ff),
+        ]),
+    );
+    final wave = Path()
+      ..moveTo(.28 * w, h)
+      ..cubicTo(w * .48, h * .83, w * .76, h * .91, w * .95, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, h)
+      ..close();
+    c.drawPath(
+      wave,
+      p
+        ..shader = ui.Gradient.linear(Offset(w * .55, h), Offset(w, .15 * h), [
+          const Color(0x28c6e6ff),
+          const Color(0x06d3ffff),
+        ]),
+    );
+    c.drawCircle(
+      Offset(w * .87, -h * .55),
+      h * .9,
+      p
+        ..shader = null
+        ..color = const Color(0x11ffffff),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(w * .12, 0)
+        ..quadraticBezierTo(w * .64, h * 1.25, w, h * .59)
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..lineTo(0, 0)
+        ..close(),
+      p
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(w, h), [
+          const Color(0x292579ff),
+          const Color(0x071583ef),
+        ]),
+    );
   }
 }

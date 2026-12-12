@@ -8,26 +8,11 @@ abstract final class Ui {
   static const playful = Color(0xff4678f5),
       powder = Color(0xffeaf2ff),
       butter = Color(0xfffff3b0);
-  static const tileColors = [
-    powder,
-    Color(0xfffff7cf),
-    Color(0xfff1edff),
-    Color(0xffe3f2ff),
-    Color(0xfffff5cd),
-    Color(0xffe0f8f3),
-  ];
-  static const nightTiles = [
-    Color(0xff1e365f),
-    Color(0xff39374a),
-    Color(0xff302d52),
-    Color(0xff193653),
-    Color(0xff3b3541),
-    Color(0xff173d48),
-  ];
   static const banner = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [blue, Color(0xff265bcd), playful],
+    colors: [Color(0xff082b7e), blue, Color(0xff1954c9), Color(0xff598dfe)],
+    stops: [0, .32, .71, 1],
   );
   static const tones = [
     Color(0xff2457c5),
@@ -300,9 +285,8 @@ class _PressState extends State<Press> {
   Widget build(BuildContext context) {
     final active = hover || focused;
     final tile = widget.tile;
-    final wash = tile == null
-        ? context.colors.surface
-        : (context.dark ? Ui.nightTiles : Ui.tileColors)[tile];
+    final warm = tile == 1 || tile == 4;
+    const radius = 27.0;
     return AnimatedScale(
       scale: down && !widget.reduced ? .96 : 1,
       duration: widget.reduced
@@ -318,50 +302,9 @@ class _PressState extends State<Press> {
           active && !widget.reduced && !down ? -4 : 0,
           0,
         ),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(
-                wash,
-                context.colors.surface,
-                context.dark ? .45 : .52,
-              )!,
-              wash,
-            ],
-          ),
-          borderRadius: BorderRadius.circular(Ui.corner),
-          border: Border.all(
-            color: active
-                ? context.colors.primary
-                : tile == null
-                ? context.colors.outlineVariant
-                : Color.lerp(
-                    wash,
-                    context.tone(tile == 1 || tile == 4 ? 2 : 0),
-                    context.dark ? .12 : .14,
-                  )!,
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: (context.dark ? Colors.black : blue).withValues(
-                alpha: context.dark
-                    ? .17
-                    : active
-                    ? .13
-                    : .065,
-              ),
-              offset: Offset(0, active ? 10 : 5),
-              blurRadius: active ? 24 : 15,
-            ),
-          ],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(Ui.corner),
+        child: Glass(
+          InkWell(
+            borderRadius: BorderRadius.circular(radius),
             onHover: (v) => setState(() => hover = v),
             onFocusChange: (v) => setState(() => focused = v),
             onHighlightChanged: (v) => setState(() => down = v),
@@ -373,6 +316,11 @@ class _PressState extends State<Press> {
               child: widget.child,
             ),
           ),
+          active: active || down,
+          focused: focused,
+          reduced: widget.reduced,
+          warm: warm,
+          radius: radius,
         ),
       ),
     );

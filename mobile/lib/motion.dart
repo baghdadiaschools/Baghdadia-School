@@ -146,252 +146,143 @@ class _ScrollHeaderState extends State<ScrollHeader> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      widget.header,
-      Expanded(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            NotificationListener<ScrollMetricsNotification>(
+  Widget build(BuildContext context) => ClipRect(
+    child: CustomMultiChildLayout(
+      delegate: _HeaderLayout(),
+      children: [
+        LayoutId(
+          id: 'content',
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (n) => updateShadow(n.depth, n.metrics),
+            child: NotificationListener<ScrollNotification>(
               onNotification: (n) => updateShadow(n.depth, n.metrics),
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (n) => updateShadow(n.depth, n.metrics),
-                child: widget.content,
-              ),
+              child: widget.content,
             ),
-
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 10,
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  duration: widget.reduced ? Duration.zero : Ui.shift,
-                  opacity: elevated ? 1 : 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          context.dark
-                              ? const Color(0x44050e21)
-                              : const Color(0x190b3995),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    ],
+        LayoutId(
+          id: 'bar',
+          child: Glass(
+            widget.header,
+            kind: GlassKind.header,
+            radius: 0,
+            active: elevated,
+            reduced: widget.reduced,
+          ),
+        ),
+      ],
+    ),
   );
+}
+
+// Measure the bar with the current locale and text scale, then paint it last.
+class _HeaderLayout extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final bar = layoutChild(
+      'bar',
+      BoxConstraints.tightFor(
+        width: size.width,
+      ).enforce(BoxConstraints.loose(size)),
+    );
+    layoutChild(
+      'content',
+      BoxConstraints.tight(Size(size.width, max(0, size.height - bar.height))),
+    );
+    positionChild('content', Offset(0, bar.height));
+  }
+
+  @override
+  bool shouldRelayout(_HeaderLayout old) => false;
 }
 
 double badgeExtent(BuildContext context) =>
     max(52, MediaQuery.textScalerOf(context).scale(16) * 1.5 + 24);
 
-class GlassShortcuts extends StatelessWidget {
-  const GlassShortcuts({
+class SettingsPill extends StatefulWidget {
+  const SettingsPill({
     super.key,
-    required this.arabic,
-    required this.dark,
-    required this.save,
+    required this.label,
+    required this.open,
     required this.reduced,
-    required this.solid,
   });
-  final void Function(String, String)? save;
-  final bool arabic, dark, reduced, solid;
-
+  final String label;
+  final VoidCallback? open;
+  final bool reduced;
   @override
-  Widget build(BuildContext context) {
-    final opaque =
-        solid ||
-        MediaQuery.highContrastOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
-    final tint = dark ? const Color(0xff172941) : const Color(0xffeaf3ff);
-    final inkColor = dark ? Colors.white : navy;
-    final extent = badgeExtent(context);
-    final radius = BorderRadius.circular(extent / 2);
-    final time = reduced ? Duration.zero : Ui.shift;
-    final action = dark
-        ? (arabic ? 'التبديل إلى الوضع الفاتح' : 'Switch to light mode')
-        : (arabic ? 'التبديل إلى الوضع الداكن' : 'Switch to dark mode');
-
-    Widget shortcut(String key, String hint, String value, Widget child) {
-      return Tooltip(
-        message: hint,
-        excludeFromSemantics: true,
-        child: Semantics(
-          label: hint,
-          button: true,
-          child: TextButton(
-            key: ValueKey('quick-$key'),
-            onPressed: save == null ? null : () => save!(key, value),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              foregroundColor: inkColor,
-              minimumSize: Size(56, extent - 4),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: const StadiumBorder(),
-            ),
-            child: ExcludeSemantics(child: child),
-          ),
-        ),
-      );
-    }
-
-    final surface = AnimatedContainer(
-      duration: time,
-      height: extent,
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-      decoration: BoxDecoration(
-        color: opaque ? tint : null,
-        gradient: opaque
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: dark
-                    ? const [
-                        Color(0xcb385373),
-                        Color(0xb4111f38),
-                        Color(0xb7264162),
-                      ]
-                    : const [
-                        Color(0xd9ffffff),
-                        Color(0x86e8f4ff),
-                        Color(0xb5ffffff),
-                      ],
-              ),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: shortcut(
-                'lang',
-                arabic ? 'Switch to English' : 'التبديل إلى العربية',
-                arabic ? 'en' : 'ar',
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(CupertinoIcons.globe, size: 21),
-                    const SizedBox(width: 7),
-                    Flexible(
-                      child: Text(
-                        arabic ? 'EN' : 'عربي',
-                        style: Ui.strong.copyWith(fontSize: 16, height: 1.35),
-                        maxLines: 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 22,
-              color: inkColor.withValues(alpha: .2),
-            ),
-            shortcut(
-              'theme',
-              action,
-              dark ? 'light' : 'dark',
-              AnimatedSwitcher(
-                duration: time,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: RotationTransition(
-                    turns: Tween<double>(
-                      begin: -.12,
-                      end: 0,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                ),
-                child: Icon(
-                  dark ? CupertinoIcons.sun_max : CupertinoIcons.moon,
-                  key: ValueKey(dark),
-                  size: 23,
-                  color: dark ? gold : blue,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: (dark ? Colors.black : blue).withValues(
-              alpha: dark ? .35 : .16,
-            ),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: inkColor.withValues(alpha: .13),
-            blurRadius: 2,
-            spreadRadius: .5,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: CustomPaint(
-          foregroundPainter: _GlassEdge(dark),
-          child: opaque
-              ? surface
-              : BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                  child: surface,
-                ),
-        ),
-      ),
-    );
-  }
+  State<SettingsPill> createState() => _SettingsPillState();
 }
 
-class _GlassEdge extends CustomPainter {
-  const _GlassEdge(this.dark);
-  final bool dark;
+class _SettingsPillState extends State<SettingsPill> {
+  bool down = false, focus = false, hover = false;
   @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final edge = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: dark
-          ? const [Color(0xbbffffff), Color(0x21bfdcff), Color(0x85ebf7ff)]
-          : const [Colors.white, Color(0x74ffffff), Colors.white],
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        rect.deflate(.8),
-        Radius.circular(size.height / 2),
+  Widget build(BuildContext context) {
+    final time = widget.reduced
+        ? Duration.zero
+        : down
+        ? Ui.fast
+        : Ui.page;
+    return AnimatedScale(
+      scale: !widget.reduced && down ? .955 : 1,
+      duration: time,
+      curve: down ? Curves.easeOut : Curves.easeOutBack,
+      child: Glass(
+        InkWell(
+          customBorder: const StadiumBorder(),
+          onFocusChange: (v) => setState(() => focus = v),
+          onHover: (v) => setState(() => hover = v),
+          onHighlightChanged: (v) => setState(() => down = v),
+          onTap: widget.open,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: 150,
+              minHeight: badgeExtent(context),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedRotation(
+                    turns: widget.reduced
+                        ? 0
+                        : down
+                        ? .16
+                        : hover
+                        ? .07
+                        : 0,
+                    curve: Curves.easeOutCubic,
+                    duration: time,
+                    child: Icon(
+                      CupertinoIcons.gear_alt,
+                      size: 24,
+                      color: context.dark ? gold : blue,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      style: Ui.strong.copyWith(
+                        fontSize: 16,
+                        color: context.dark ? Colors.white : navy,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        kind: GlassKind.pill,
+        radius: 100,
+        focused: focus,
+        active: hover || focus || down,
+        reduced: widget.reduced,
       ),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..shader = edge.createShader(rect),
     );
   }
-
-  @override
-  bool shouldRepaint(_GlassEdge old) => old.dark != dark;
 }
 
 // A finite drift plays once on entry. Only the illustration repaints.

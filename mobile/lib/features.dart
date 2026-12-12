@@ -4,7 +4,6 @@ extension Features on SchoolState {
   List<Widget> body(BuildContext ctx) => switch (page) {
     'home' => dashboard(ctx),
     'alerts' => notifications(ctx),
-    'settings' => preferences(ctx),
     'accounts' => accounts(ctx),
     'account' => accountForm(ctx),
     'catalog' => catalog(ctx),

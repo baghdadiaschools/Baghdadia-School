@@ -37,11 +37,11 @@ extension Overview on SchoolState {
       ),
       onPressed: () =>
           go('account', back: 'accounts', data: {'role': 'student'}),
-      icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
+      icon: const Icon(CupertinoIcons.person_badge_plus, size: 20),
       label: Text(createUser),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(27),
       child: DecoratedBox(
         decoration: const BoxDecoration(gradient: Ui.banner),
         child: LayoutBuilder(
@@ -69,7 +69,7 @@ extension Overview on SchoolState {
                       Row(
                         children: [
                           const Icon(
-                            Icons.calendar_today_outlined,
+                            CupertinoIcons.calendar,
                             size: 16,
                             color: gold,
                           ),
@@ -91,7 +91,7 @@ extension Overview on SchoolState {
                       Text(
                         "${tr('Welcome', 'أهلاً بك')}${ar ? '،' : ','} ${me['name']}",
                         style: TextStyle(
-                          fontSize: 24,
+                          fontSize: 23,
                           height: 1.36,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -149,7 +149,7 @@ extension Overview on SchoolState {
                 spacing: 10,
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [Glyph(icon, tone, size: 34), number],
+                children: [Glyph(icon, 0, size: 34), number],
               ),
               const SizedBox(height: 10),
               text,
@@ -157,13 +157,13 @@ extension Overview on SchoolState {
           )
         : Row(
             children: [
-              Glyph(icon, tone, size: 46),
+              Glyph(icon, 0, size: 46),
               const SizedBox(width: 14),
               Expanded(child: text),
             ],
           );
     final card = onTap == null
-        ? Panel(child, padding: 16)
+        ? GlassPanel(child, padding: 16)
         : Press(
             onTap: onTap,
             reduced: reduced,
@@ -200,8 +200,8 @@ extension Overview on SchoolState {
                       : tr('Active teachers', 'المدرسون النشطون'),
                   state.containsKey('accounts') ? "${active(k)}" : '—',
                   k == 'student'
-                      ? Icons.school_outlined
-                      : Icons.groups_2_outlined,
+                      ? CupertinoIcons.book
+                      : CupertinoIcons.person_2,
                   k == 'student' ? 0 : 1,
                   compact: compact,
                   onTap: () =>
@@ -213,7 +213,7 @@ extension Overview on SchoolState {
                 coverage == null || active('student') == 0
                     ? '—'
                     : "${coverage['recorded']} / ${active('student')}",
-                Icons.fact_check_outlined,
+                CupertinoIcons.checkmark_square,
                 2,
                 detail: coverage == null
                     ? null
@@ -231,7 +231,7 @@ extension Overview on SchoolState {
                 ctx,
                 tr('Assigned sections', 'الشعب المكلّف بها'),
                 "${rows('assignments').map((a) => a['section_id']).toSet().length}",
-                Icons.school_outlined,
+                CupertinoIcons.person_2,
                 0,
                 compact: compact,
                 onTap: () => workspaceKey.currentState?.openEndDrawer(),
@@ -240,7 +240,7 @@ extension Overview on SchoolState {
                 ctx,
                 label('homework'),
                 "${posts('assign').length}",
-                Icons.book_outlined,
+                CupertinoIcons.book,
                 1,
                 compact: compact,
                 onTap: () => go('assign'),
@@ -250,7 +250,7 @@ extension Overview on SchoolState {
               ctx,
               tr('Unread messages', 'الرسائل غير المقروءة'),
               state.containsKey('counts') ? '$unread' : '—',
-              Icons.mark_chat_unread_outlined,
+              CupertinoIcons.chat_bubble_2,
               3,
               compact: compact,
               onTap: () => go(messageKey),
@@ -302,7 +302,7 @@ extension Overview on SchoolState {
           reduced: reduced,
           onTap: () => go(k),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: side - 2),
+            constraints: BoxConstraints(minHeight: side),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               child: Column(
@@ -323,8 +323,8 @@ extension Overview on SchoolState {
                     tileTitle(k),
                     textAlign: TextAlign.center,
                     style: Ui.strong.copyWith(
-                      fontSize: side >= 180 ? 18 : 15.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: side >= 180 ? 17 : 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (student &&
@@ -379,7 +379,7 @@ extension Overview on SchoolState {
   Widget newsRow(BuildContext ctx, dynamic p, {bool hw = false}) => ListTile(
     contentPadding: EdgeInsets.zero,
     leading: Glyph(
-      hw ? Icons.edit_note_outlined : Icons.campaign_outlined,
+      hw ? CupertinoIcons.square_pencil : CupertinoIcons.bell,
       hw
           ? 1
           : p['audience'] == 'all'
@@ -420,44 +420,43 @@ extension Overview on SchoolState {
     }
   }
 
-  Widget recent(BuildContext ctx, {bool hw = false}) {
+  Widget recent(BuildContext ctx, {bool hw = false, bool inDrawer = false}) {
     final key = hw
         ? 'assign'
         : admin
         ? 'news'
         : 'office';
     final items = posts(key).take(3);
-    return Panel(
-      stackOf([
-        heading(
+    final content = stackOf([
+      heading(
+        hw
+            ? tr('Recent homework', 'آخر الواجبات')
+            : tr('Recent announcements', 'آخر الإعلانات'),
+        trailing: TextButton(
+          onPressed: () => go(key),
+          child: Text(tr('View all', 'عرض الكل')),
+        ),
+      ),
+      if (items.isEmpty)
+        blank(
           hw
-              ? tr('Recent homework', 'آخر الواجبات')
-              : tr('Recent announcements', 'آخر الإعلانات'),
-          trailing: TextButton(
-            onPressed: () => go(key),
-            child: Text(tr('View all', 'عرض الكل')),
+              ? tr('No homework published yet', 'لم تُنشر واجبات بعد')
+              : tr('No announcements yet', 'لا توجد إعلانات بعد'),
+          hw ? CupertinoIcons.book : CupertinoIcons.bell,
+        ),
+      for (final p in items) ...[const Divider(), newsRow(ctx, p, hw: hw)],
+      if (admin)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            onPressed: () =>
+                go('post', back: 'news', data: {'audience': 'all'}),
+            icon: const Icon(CupertinoIcons.plus),
+            label: Text(newPost),
           ),
         ),
-        if (items.isEmpty)
-          blank(
-            hw
-                ? tr('No homework published yet', 'لم تُنشر واجبات بعد')
-                : tr('No announcements yet', 'لا توجد إعلانات بعد'),
-            hw ? Icons.book_outlined : Icons.campaign_outlined,
-          ),
-        for (final p in items) ...[const Divider(), newsRow(ctx, p, hw: hw)],
-        if (admin)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              onPressed: () =>
-                  go('post', back: 'news', data: {'audience': 'all'}),
-              icon: const Icon(Icons.add),
-              label: Text(newPost),
-            ),
-          ),
-      ], gap: 6),
-    );
+    ], gap: 6);
+    return inDrawer ? Panel(content) : GlassPanel(content);
   }
 
   Widget scheduleStatus(BuildContext ctx) {
@@ -524,7 +523,7 @@ extension Overview on SchoolState {
         ),
         OutlinedButton.icon(
           icon: Icon(
-            has ? Icons.edit_calendar_outlined : Icons.file_upload_outlined,
+            has ? CupertinoIcons.calendar : CupertinoIcons.arrow_up_doc,
             size: 20,
           ),
           label: Text(
@@ -562,7 +561,10 @@ extension Overview on SchoolState {
     stackOf([
       heading(tr('Recent activity', 'النشاط الأخير')),
       if (rows('activity').isEmpty)
-        blank(tr('No recent changes', 'لا توجد تغييرات حديثة'), Icons.history),
+        blank(
+          tr('No recent changes', 'لا توجد تغييرات حديثة'),
+          CupertinoIcons.clock,
+        ),
       for (final a in rows('activity'))
         Row(
           children: [
@@ -608,26 +610,26 @@ extension Overview on SchoolState {
           for (final a in rows('assignments'))
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Glyph(Icons.school_outlined, 1),
+              leading: const Glyph(CupertinoIcons.book, 1),
               title: Text(name('subjects', a['subject_id'])),
               subtitle: Text(section(a['section_id'])),
             ),
         ]),
       ),
-      Reveal(recent(ctx), reduced: reduced, index: 1),
+      Reveal(recent(ctx, inDrawer: true), reduced: reduced, index: 1),
     ],
   ];
 
   Widget assistantTile(BuildContext ctx, double width) => Semantics(
     enabled: false,
     button: true,
-    child: Panel(
+    child: GlassPanel(
       ConstrainedBox(
         constraints: BoxConstraints(minHeight: (width - 16) / 2 - 42),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.auto_awesome_rounded, size: 40, color: ctx.tone(3)),
+            Icon(CupertinoIcons.waveform, size: 40, color: ctx.tone(0)),
             const SizedBox(height: 10),
             Text(
               tr('AI Assistant', 'المساعد الذكي'),
@@ -635,11 +637,10 @@ extension Overview on SchoolState {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            Tag(tr('Coming soon', 'قريباً'), 3),
+            Tag(tr('Coming soon', 'قريباً'), 0),
           ],
         ),
       ),
-      color: ctx.tint(3),
     ),
   );
 
@@ -771,7 +772,7 @@ extension Overview on SchoolState {
         lesson(ctx, l, rowPadding),
       ],
     ], gap: 0);
-    return Panel(
+    return GlassPanel(
       stackOf([
         Material(
           clipBehavior: Clip.antiAlias,
@@ -784,7 +785,7 @@ extension Overview on SchoolState {
                 vertical: 10,
               ),
               leading: const Icon(
-                Icons.calendar_month_outlined,
+                CupertinoIcons.calendar,
                 color: gold,
                 size: 32,
               ),
@@ -804,7 +805,9 @@ extension Overview on SchoolState {
                 ),
               ),
               trailing: Icon(
-                expanded ? Icons.expand_less : Icons.expand_more,
+                expanded
+                    ? CupertinoIcons.chevron_up
+                    : CupertinoIcons.chevron_down,
                 color: Colors.white,
               ),
               onTap: () => update(() => expanded = !expanded),
@@ -820,12 +823,12 @@ extension Overview on SchoolState {
                   if (!calendar['school'])
                     blank(
                       "${label('holiday')} ${calendar['name'] ?? ''}",
-                      Icons.wb_sunny_outlined,
+                      CupertinoIcons.sun_max,
                     )
                   else if (lessons.isEmpty)
                     blank(
                       tr('No timetable published', 'لم يُنشر جدول بعد'),
-                      Icons.calendar_today_outlined,
+                      CupertinoIcons.calendar,
                     )
                   else
                     LayoutBuilder(
@@ -853,13 +856,13 @@ extension Overview on SchoolState {
       Panel(
         blank(
           tr('No new notifications', 'لا توجد تنبيهات جديدة'),
-          Icons.notifications_none,
+          CupertinoIcons.bell,
         ),
       ),
     if (count(messageKey) > 0)
       Card(
         child: ListTile(
-          leading: const Glyph(Icons.forum_outlined, 0),
+          leading: const Glyph(CupertinoIcons.chat_bubble_2, 0),
           title: Text(
             tr(
               unread == 1 ? '1 unread message' : '$unread unread messages',

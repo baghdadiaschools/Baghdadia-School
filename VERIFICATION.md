@@ -6,9 +6,16 @@
 - A full-motion phone test samples staggered opacity values, holds and cancels a press, checks the icon rotation and scale targets, scrolls a hidden section into view, and checks that its reveal does not repeat. It checks the clipped blur, opaque fallback, badge size and position with a simulated bottom safe area, last item clearance, and scroll restoration after visiting settings. These tests do not measure frame rate.
 - The additional phone test focuses the Arabic message composer with 150% text and a simulated keyboard. It checks that the input stays above the settings control and both remain above the keyboard.
 - The release web build and HTTP/PostgreSQL suite passed, including a separate live Flutter HTTP client test. New checks cover recorded, absent and missing totals and limit activity summaries to administrators. Activity contains only editor name, action and timestamp.
-- The floating control has two buttons. Tests switch light to dark and back, switch English to Arabic and back, check mirrored button positions and confirm the test API receives the updated preferences. All three roles open Settings from the side menu and test theme persistence across widget restarts.
-- Flutter analysis reported six informational notices (five SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
+- The fixed pill has one action. A full-motion phone test opens the modal sheet, switches to dark mode, switches to Arabic, checks the sheet direction, and verifies that closing it preserves the dashboard position. The composer test opens and closes the sheet with 150% text, changes the keyboard inset and checks the unsent text. All three roles open Settings from the side menu and test theme persistence across widget restarts.
+- Flutter analysis reported eight informational notices (seven SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
 - Screenshots generated with the capture flag below are Flutter widget renders with fictional records. The application uses the authenticated school API. Captures are written to `mobile/build/screens`.
+
+The optional motion capture uses a Flutter widget test with a simulated clock at 390 × 844 logical pixels. It renders 264 frames at 2× density. The 30 fps encoding rate describes the video only. The test presses a tile, scrolls twice, opens the sheet, changes appearance and language, and closes the sheet. To reproduce from `mobile` with FFmpeg on PATH, run the following commands.
+
+```sh
+flutter test --no-pub test/record_motion.dart
+ffmpeg -framerate 30 -i build/motion/%04d.png -frames:v 264 -pix_fmt yuv420p -c:v libx264 -crf 17 -movflags +faststart -an build/Baghdadia-glass.mp4
+```
 
 ## Test environment
 

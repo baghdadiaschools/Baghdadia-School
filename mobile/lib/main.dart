@@ -21,6 +21,7 @@ import 'package:video_player/video_player.dart';
 part 'school.dart';
 part 'design.dart';
 part 'motion.dart';
+part 'glass.dart';
 part 'illustrations.dart';
 part 'overview.dart';
 part 'workspace.dart';
@@ -157,6 +158,8 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    stopTransparencyListener?.call();
+    settingsRevision.dispose();
     timer?.cancel();
     video?.dispose();
     message.dispose();
@@ -166,9 +169,13 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   }
 
   bool solidGlass = false;
+  VoidCallback? stopTransparencyListener;
   Future<void> readTransparency() async {
     if (widget.api != null) return;
     try {
+      if (kIsWeb) {
+        stopTransparencyListener ??= watchWebTransparency(readTransparency);
+      }
       final requested = kIsWeb
           ? webSolid()
           : defaultTargetPlatform == TargetPlatform.iOS ||
@@ -189,8 +196,12 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     }
   }
 
+  final settingsRevision = ValueNotifier(0);
+  bool settingsOpen = false;
   void update([VoidCallback? f]) {
-    if (mounted) setState(f ?? () {});
+    if (!mounted) return;
+    setState(f ?? () {});
+    if (settingsOpen) settingsRevision.value++;
   }
 
   Future<void> intro() async {
@@ -267,7 +278,6 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     page = 'home';
     query = '';
     lastMessage = -1;
-    returnPage = null;
     peer = null;
     message.clear();
     code.clear();
@@ -447,15 +457,12 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     if (k == 'sound' || k == 'volume') fx('tap');
   });
   void go(String p, {int? id, Data? data, String? back}) {
-    if (busy && data == null && p == 'settings') return;
+    if (p == 'settings') {
+      settings();
+      return;
+    }
     workspaceKey.currentState?.closeEndDrawer();
-    fx(
-      p == 'settings'
-          ? 'open'
-          : page == 'settings'
-          ? 'close'
-          : 'feature',
-    );
+    fx('feature');
     update(() {
       page = p;
       selected = id;
@@ -479,38 +486,9 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
 
   void back() {
     if (busy) return;
-    if (page == 'settings') {
-      restorePage();
-      return;
-    }
     final target = previous ?? 'home';
     go(target);
     if (target == 'home') run(sync);
-  }
-
-  VoidCallback? returnPage;
-  void settings() {
-    if (page == 'settings') {
-      restorePage();
-      return;
-    }
-    final p = page, d = draft, q = query, i = selected, b = previous;
-    returnPage = () {
-      page = p;
-      draft = d;
-      query = q;
-      selected = i;
-      previous = b;
-    };
-    go('settings');
-  }
-
-  void restorePage() {
-    fx('close');
-    update(() {
-      returnPage?.call();
-      returnPage = null;
-    });
   }
 
   @override
@@ -526,12 +504,13 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       locale: Locale(ar ? 'ar' : 'en'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => reduced
-          ? MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: true),
-              child: child!,
-            )
-          : child!,
+      builder: (context, child) => GlassPolicy(
+        solid: solidGlass,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+          child: child!,
+        ),
+      ),
       theme: design(Brightness.light),
       darkTheme: design(Brightness.dark),
       themeMode: ThemeMode.values.firstWhere(

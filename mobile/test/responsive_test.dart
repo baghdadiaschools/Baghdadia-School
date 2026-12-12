@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:baghdadia/main.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,6 +215,8 @@ void main() {
               ? 1024
               : 1000;
           t.view.devicePixelRatio = 1;
+          debugDisableShadows = false;
+          addTearDown(() => debugDisableShadows = true);
           t.view.physicalSize = Size(width.toDouble(), h);
           addTearDown(t.view.resetPhysicalSize);
           addTearDown(t.view.resetDevicePixelRatio);
@@ -321,6 +324,13 @@ void main() {
                 theme == 'light' &&
                 lang == 'en') {
               await capture('teacher-mobile');
+              if (const bool.fromEnvironment('CAPTURE')) {
+                s.update(() => s.solidGlass = true);
+                await t.pumpAndSettle();
+                await capture('teacher-opaque');
+                s.update(() => s.solidGlass = false);
+                await t.pumpAndSettle();
+              }
               final list = Scrollable.of(
                 t.element(find.byKey(const ValueKey('square-assign'))),
               ).position;
@@ -331,7 +341,7 @@ void main() {
               await t.pumpAndSettle();
             }
             expect(find.byType(Drawer), findsNothing);
-            await t.tap(find.byIcon(Icons.menu_rounded));
+            await t.tap(find.byIcon(CupertinoIcons.line_horizontal_3));
             await t.pumpAndSettle();
             expect(s.workspaceKey.currentState!.isDrawerOpen, isTrue);
             final navBox = t.getRect(find.byType(Drawer));
@@ -345,9 +355,9 @@ void main() {
                 theme == 'light') {
               await capture('navigation');
             }
-            await t.tap(find.byIcon(Icons.close_rounded));
+            await t.tap(find.byIcon(CupertinoIcons.xmark));
             await t.pumpAndSettle();
-            await t.tap(find.byIcon(Icons.notifications_none_rounded));
+            await t.tap(find.byKey(const ValueKey('show-alerts')));
             await t.pumpAndSettle();
             expect(s.workspaceKey.currentState!.isEndDrawerOpen, isTrue);
             final side = t.getRect(find.byType(Drawer));
@@ -361,7 +371,7 @@ void main() {
                 theme == 'dark') {
               await capture('updates');
             }
-            await t.tap(find.byIcon(Icons.close_rounded));
+            await t.tap(find.byIcon(CupertinoIcons.xmark));
             await t.pumpAndSettle();
             if (width == 390 && role == 'admin' && theme == 'light') {
               for (final left in [true, false]) {
@@ -376,7 +386,7 @@ void main() {
                       : s.workspaceKey.currentState!.isEndDrawerOpen,
                   isTrue,
                 );
-                await t.tap(find.byIcon(Icons.close_rounded));
+                await t.tap(find.byIcon(CupertinoIcons.xmark));
                 await t.pumpAndSettle();
               }
             }
@@ -414,6 +424,20 @@ void main() {
                   p == 'settings') {
                 await capture('settings');
               }
+              if (p == 'settings') {
+                expect(
+                  find.byKey(const ValueKey('preferences-sheet')),
+                  findsOneWidget,
+                );
+                if (width == 390 &&
+                    lang == 'en' &&
+                    role == 'teacher' &&
+                    theme == 'light') {
+                  await capture('settings-mobile');
+                }
+                await t.tap(find.byKey(const ValueKey('close-settings')));
+                await t.pumpAndSettle();
+              }
               if (role == 'teacher' &&
                   width == 768 &&
                   lang == 'ar' &&
@@ -447,6 +471,7 @@ void main() {
             await t.pumpWidget(const SizedBox.shrink());
             await t.pumpAndSettle();
           }
+          debugDisableShadows = true;
         });
       }
     }
@@ -480,10 +505,10 @@ void main() {
     await t.pumpAndSettle();
     expect(opacity('reveal-assign'), 1);
     expect(opacity('recent'), 0);
-    final badge = find.byType(GlassShortcuts);
+    final badge = find.byType(SettingsPill);
     expect(
-      find.descendant(of: badge, matching: find.byType(TextButton)),
-      findsNWidgets(2),
+      find.descendant(of: badge, matching: find.byType(InkWell)),
+      findsOneWidget,
     );
     final rect = t.getRect(badge);
     expect(rect.width, inInclusiveRange(140, 170));
@@ -528,39 +553,57 @@ void main() {
     scroll.jumpTo(scroll.maxScrollExtent);
     await t.pump();
     expect(opacity('recent'), 1);
-    await t.tap(find.byKey(const ValueKey('quick-theme')));
+    expect(
+      find.descendant(of: card, matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: badge,
+        matching: find.byIcon(CupertinoIcons.gear_alt),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Settings'), findsOneWidget);
+    await t.tap(badge);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('preferences-sheet')), findsOneWidget);
+    expect(s.page, 'home');
+    await Scrollable.ensureVisible(t.element(find.text('Dark')), alignment: .5);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dark'));
     await t.pumpAndSettle();
     expect(api.preferences['theme'], 'dark');
-    expect(s.page, 'home');
-    await t.tap(find.byKey(const ValueKey('quick-theme')));
+    await Scrollable.ensureVisible(
+      t.element(find.text('العربية')),
+      alignment: .5,
+    );
     await t.pumpAndSettle();
-    expect(api.preferences['theme'], 'light');
-    final language = find.byKey(const ValueKey('quick-lang'));
-    await t.tap(language);
+    await t.tap(find.text('العربية'));
     await t.pumpAndSettle();
     expect(api.preferences['lang'], 'ar');
-    expect(Directionality.of(t.element(language)), TextDirection.rtl);
-    expect(t.getCenter(language).dx, greaterThan(t.getCenter(badge).dx));
-    await t.tap(language);
-    await t.pumpAndSettle();
-    expect(api.preferences['lang'], 'en');
-    expect(t.getCenter(language).dx, lessThan(t.getCenter(badge).dx));
-    await t.tap(find.byIcon(Icons.menu_rounded));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Settings'));
-    await t.pumpAndSettle();
-    expect(s.page, 'settings');
-    await t.tap(find.byType(BackButton));
+    expect(
+      Directionality.of(
+        t.element(find.byKey(const ValueKey('preferences-sheet'))),
+      ),
+      TextDirection.rtl,
+    );
+    await t.tap(find.byKey(const ValueKey('close-settings')));
     await t.pumpAndSettle();
     expect(s.page, 'home');
     expect(Scrollable.of(t.element(card)).position.pixels, greaterThan(0));
     expect(opacity('recent'), 1);
+    final restored = Scrollable.of(t.element(card)).position;
     s.update(() => s.solidGlass = true);
     await t.pumpAndSettle();
     expect(
-      find.descendant(of: badge, matching: find.byType(BackdropFilter)),
-      findsNothing,
+      t
+          .widgetList<BackdropFilter>(find.byType(BackdropFilter))
+          .every((f) => !f.enabled),
+      isTrue,
     );
+    expect(Scrollable.of(t.element(card)).position, same(restored));
+    expect(opacity('recent'), 1);
     await t.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('Phone large text with software keyboard and focused composer', (
@@ -583,9 +626,23 @@ void main() {
     await t.pumpAndSettle();
     expect(
       t.getBottomLeft(find.byType(TextField)).dy,
-      lessThan(t.getTopLeft(find.byType(GlassShortcuts)).dy),
+      lessThan(t.getTopLeft(find.byType(SettingsPill)).dy),
     );
-    expect(t.getBottomLeft(find.byType(GlassShortcuts)).dy, lessThan(534));
+    expect(t.getBottomLeft(find.byType(SettingsPill)).dy, lessThan(534));
+    await t.tap(find.byType(SettingsPill));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('preferences-sheet')), findsOneWidget);
+    expect(
+      t.getBottomLeft(find.byKey(const ValueKey('preferences-sheet'))).dy,
+      lessThan(534),
+    );
+    t.view.viewInsets = const FakeViewPadding();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('close-settings')));
+    await t.pumpAndSettle();
+    expect(s.page, 'thread');
+    expect(s.message.text, 'مرحباً');
+    expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

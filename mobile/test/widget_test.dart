@@ -1,5 +1,6 @@
 import 'package:baghdadia/main.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter_test/flutter_test.dart';
 
 class TestApi extends Api {
@@ -133,16 +134,18 @@ void main() {
 
       await start();
       Future<void> drawerSettings(String label) async {
-        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.tap(find.byIcon(CupertinoIcons.line_horizontal_3));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(label));
+        await tester.tap(
+          find.descendant(of: find.byType(Drawer), matching: find.text(label)),
+        );
         await tester.pumpAndSettle();
-        expect(tester.state<SchoolState>(find.byType(School)).page, 'settings');
+        expect(find.byKey(const ValueKey('preferences-sheet')), findsOneWidget);
       }
 
       final s = tester.state<SchoolState>(find.byType(School));
       expect(
-        Directionality.of(tester.element(find.byType(GlassShortcuts))),
+        Directionality.of(tester.element(find.byType(SettingsPill))),
         TextDirection.rtl,
       );
       if (role == 'student') {
@@ -183,6 +186,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       await drawerSettings('الإعدادات');
+      await tester.ensureVisible(find.text('English'));
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
       expect(

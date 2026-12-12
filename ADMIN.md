@@ -2,9 +2,9 @@
 
 ## Dashboard navigation
 
-Select the menu icon for all tools, including School setup. Select the bell for notifications, monthly schedule status and recent activity. Teachers can also find their assignments and administration notices there. On touchscreens swipe inward from the corresponding edge. The menu opens on the left in English and on the right in Arabic. Find Settings above Logout in the menu. The floating globe switches languages and the moon or sun switches appearance. Choose Follow system in Settings to restore automatic appearance.
+Select the menu icon for all tools, including School setup. Select the bell for notifications, monthly schedule status and recent activity. Teachers can also find their assignments and administration notices there. On touchscreens swipe inward from the corresponding edge. The menu opens on the left in English and on the right in Arabic. Select the floating Settings pill or the Settings entry above Logout in the menu. The sheet includes language and appearance. Select Follow system to restore automatic appearance. Close the sheet with the × button or swipe the handle down to return to your work.
 
-تفتح أيقونة القائمة أدوات المدرسة، بما فيها إعداد المدرسة. اضغط على الجرس لعرض التنبيهات وحالة الجداول والنشاط الأخير. يجد المدرّس هنا أيضاً الشعب والمواد المكلّف بها وإعلانات الإدارة. اسحب من حافة الشاشة نحو الداخل لفتح اللوحة. تظهر القائمة على اليمين بالعربية وعلى اليسار بالإنجليزية. تجد الإعدادات فوق تسجيل الخروج في القائمة. اضغط على الكرة الأرضية أسفل الشاشة لتبديل اللغة، وعلى القمر أو الشمس لتبديل المظهر. يمكنك إعادة تفعيل مظهر النظام من الإعدادات.
+تفتح أيقونة القائمة أدوات المدرسة، بما فيها إعداد المدرسة. اضغط على الجرس لعرض التنبيهات وحالة الجداول والنشاط الأخير. يجد المدرّس هنا أيضاً الشعب والمواد المكلّف بها وإعلانات الإدارة. اسحب من حافة الشاشة نحو الداخل لفتح اللوحة. تظهر القائمة على اليمين بالعربية وعلى اليسار بالإنجليزية. اضغط على زر الإعدادات العائم في أسفل الشاشة أو اختر الإعدادات من القائمة فوق تسجيل الخروج. يمكنك تغيير اللغة والمظهر أو اختيار مظهر النظام. للعودة إلى عملك اضغط على × أو اسحب المقبض إلى الأسفل.
 
 ## First login and organization
 
