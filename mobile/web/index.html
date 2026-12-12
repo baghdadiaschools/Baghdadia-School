@@ -7,7 +7,14 @@
   <meta name="theme-color" content="#043699">
   <title>مجموعة مدارس البغدادية | Al-Baghdadia Schools</title>
   <link rel="icon" href="assets/assets/logo.png">
-  <style>html,body{background:#043699;margin:0}</style>
+  <style>
+    html,body{background:#043699;margin:0}
+    /* Match Flutter's static fallback while the web engine downloads. */
+    @media (prefers-reduced-motion: reduce) {
+      html {background:#043699 url("assets/assets/intro-logo.png") center/contain no-repeat fixed;min-height:100%}
+      body {background:transparent}
+    }
+  </style>
 </head>
 <body>
   <script src="sounds.js"></script>

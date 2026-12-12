@@ -1,5 +1,9 @@
 # Verification · 12 December 2026
 
+## Reach startup
+
+All 47 Flutter tests passed, including 14 startup tests with a simulated player. The release web build and PostgreSQL web suite passed. A local browser fixture launched the app on demand with motion enabled. The actual player reported a 3.2-second video, muted with controls hidden, then closed and revealed Arabic sign-in. The deployed video matched the original Reach.mp4 by SHA-256. With Windows animations off, the live site skipped playback and restored the dashboard. Android and iOS playback remains unverified on hardware.
+
 ## Responsive redesign
 
 - All 33 Flutter tests passed. The sign-in test checks Arabic after logout, temporary English switching, restoring an English account, and Arabic for accounts without a saved language. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. The tests check square action buttons in two mirrored columns, tap the first button, and open and close both drawers at each width. At 390 pixels the admin tests also drag inwards from both edges with Arabic and English selected. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
