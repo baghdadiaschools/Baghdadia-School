@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:csv/csv.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:baghdadia/symbols.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +21,7 @@ import 'package:video_player/video_player.dart';
 part 'school.dart';
 part 'design.dart';
 part 'motion.dart';
-part 'glass.dart';
+part 'surfaces.dart';
 part 'illustrations.dart';
 part 'overview.dart';
 part 'workspace.dart';
@@ -33,8 +33,8 @@ const logoBlue = Color(0xff033599),
     blue = Color(0xff0b3995),
     gold = Color(0xffffe34d),
     navy = Color(0xff0c1426),
-    ink = Color(0xff192747),
-    snow = Color(0xfff7f9ff);
+    ink = Color(0xff142647),
+    snow = Color(0xfffffef8);
 const schoolEn = 'Al-Baghdadia Schools Group',
     schoolAr = 'مجموعة مدارس البغدادية';
 const vault = FlutterSecureStorage(
@@ -152,13 +152,11 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    readTransparency();
     boot();
   }
 
   @override
   void dispose() {
-    stopTransparencyListener?.call();
     settingsRevision.dispose();
     timer?.cancel();
     video?.dispose();
@@ -168,30 +166,9 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  bool solidGlass = false;
-  VoidCallback? stopTransparencyListener;
-  Future<void> readTransparency() async {
-    if (widget.api != null) return;
-    try {
-      if (kIsWeb) {
-        stopTransparencyListener ??= watchWebTransparency(readTransparency);
-      }
-      final requested = kIsWeb
-          ? webSolid()
-          : defaultTargetPlatform == TargetPlatform.iOS ||
-                defaultTargetPlatform == TargetPlatform.android
-          ? (await channel.invokeMethod<bool>('reduceTransparency') ?? false)
-          : true;
-      if (requested != solidGlass) update(() => solidGlass = requested);
-    } catch (_) {
-      update(() => solidGlass = true);
-    }
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      readTransparency();
       poll();
     }
   }
@@ -372,15 +349,17 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
           'Connection failed. Check your network and try again.',
           'تعذّر الاتصال. تحقق من الشبكة وحاول مجدداً.',
         );
-  void toast(String msg, {bool ok = false, bool stars = false}) {
+  void toast(String msg, {bool ok = false, bool celebrate = false}) {
     final icon = Icon(
-      ok ? Icons.check_circle : Icons.info_outline,
+      ok ? PhosphorIconsBold.checkCircle : PhosphorIconsBold.info,
       color: gold,
+      size: celebrate ? 32 : 24,
     );
     messenger.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          elevation: 0,
           backgroundColor: blue,
           behavior: SnackBarBehavior.floating,
           margin: EdgeInsets.fromLTRB(
@@ -397,12 +376,6 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
                         .animate()
                         .scale(duration: 430.ms, curve: Curves.easeOutBack)
                         .rotate(begin: -.2, end: 0),
-              if (stars && ok && !reduced)
-                const Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 16,
-                  color: gold,
-                ).animate().scale(duration: 380.ms, curve: Curves.easeOutBack),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(msg, style: const TextStyle(color: Colors.white)),
@@ -504,12 +477,9 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       locale: Locale(ar ? 'ar' : 'en'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => GlassPolicy(
-        solid: solidGlass,
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
-          child: child!,
-        ),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+        child: child!,
       ),
       theme: design(Brightness.light),
       darkTheme: design(Brightness.dark),
@@ -607,9 +577,9 @@ class _ScannerState extends State<Scanner> {
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: FilledButton.icon(
+            child: PrimaryButton.icon(
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.keyboard),
+              icon: const Icon(PhosphorIconsBold.keyboard),
               label: Text(
                 widget.ar ? 'إدخال الرمز يدوياً' : 'Enter code manually',
               ),

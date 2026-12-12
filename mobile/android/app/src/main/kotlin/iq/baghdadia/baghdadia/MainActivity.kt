@@ -25,15 +25,6 @@ class MainActivity : FlutterActivity() {
         }
         val manager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "school/sound").setMethodCallHandler { call, result ->
-            if (call.method == "reduceTransparency") {
-                // Some Android vendors expose a system setting for this preference.
-                val reduced = runCatching {
-                    android.provider.Settings.System.getInt(contentResolver, "reduce_transparency", 0) != 0 ||
-                    android.provider.Settings.Secure.getInt(contentResolver, "reduce_transparency", 0) != 0
-                }.getOrDefault(true)
-                result.success(reduced)
-                return@setMethodCallHandler
-            }
             if (call.method == "play" && manager.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
                 manager.mode == AudioManager.MODE_NORMAL && !manager.isMusicActive && hasWindowFocus()) {
                 val vol = (call.argument<Double>("volume") ?: 0.35).toFloat().coerceIn(0f, 1f)

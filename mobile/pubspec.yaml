@@ -9,7 +9,6 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  cupertino_icons: ^1.0.9
   intl: any
   http: ^1.5.0
   video_player: ^2.10.0
@@ -19,6 +18,8 @@ dependencies:
   qr_flutter: ^4.1.0
   csv: ^6.0.0
   flutter_animate: ^4.5.2
+  # Font assets for lib/symbols.dart
+  phosphor_flutter: 2.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

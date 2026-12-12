@@ -1,6 +1,6 @@
 import 'package:baghdadia/main.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:baghdadia/symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class TestApi extends Api {
@@ -134,7 +134,7 @@ void main() {
 
       await start();
       Future<void> drawerSettings(String label) async {
-        await tester.tap(find.byIcon(CupertinoIcons.line_horizontal_3));
+        await tester.tap(find.byIcon(PhosphorIconsBold.list));
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(of: find.byType(Drawer), matching: find.text(label)),

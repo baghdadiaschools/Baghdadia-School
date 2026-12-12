@@ -35,25 +35,28 @@ String attendanceCsv(List records, String Function(dynamic) section) => asCsv([
 ]);
 
 extension Forms on SchoolState {
-  Widget action(String text, VoidCallback fn, {IconData icon = Icons.add}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: FilledButton.icon(
-          onPressed: busy
-              ? null
-              : () {
-                  fx('tap');
-                  fn();
-                },
-          icon: busy
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(icon),
-          label: Text(text),
-        ),
-      );
+  Widget action(
+    String text,
+    VoidCallback fn, {
+    IconData icon = PhosphorIconsBold.plus,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: PrimaryButton.icon(
+      onPressed: busy
+          ? null
+          : () {
+              fx('tap');
+              fn();
+            },
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(icon),
+      label: Text(text),
+    ),
+  );
   Widget field(
     String k, {
     String? title,
@@ -168,7 +171,7 @@ extension Forms on SchoolState {
     final data = source ?? draft;
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.calendar_month),
+        leading: const Icon(PhosphorIconsBold.calendarBlank),
         title: Text(label(k)),
         subtitle: Text(
           data[k] == null
@@ -214,7 +217,7 @@ extension Forms on SchoolState {
               onPressed: () => Navigator.pop(c, false),
               child: Text(label('cancel')),
             ),
-            FilledButton(
+            PrimaryButton(
               onPressed: () => Navigator.pop(c, true),
               child: Text(label(key)),
             ),
@@ -232,7 +235,7 @@ extension Forms on SchoolState {
   List<Widget> downloads(List files) => [
     for (final f in files)
       ListTile(
-        leading: const Icon(Icons.file_download_outlined),
+        leading: const Icon(PhosphorIconsBold.fileArrowDown),
         title: Text(f['name']),
         onTap: () => run(() async {
           final r = await api.call('file', {'id': f['id']});
@@ -271,14 +274,14 @@ extension Forms on SchoolState {
           ],
         );
       }),
-      icon: const Icon(Icons.attach_file),
+      icon: const Icon(PhosphorIconsBold.paperclip),
       label: Text(label('file')),
     ),
     for (final f in draft['files'] ?? [])
       ListTile(
         title: Text(f['name']),
         trailing: IconButton(
-          icon: const Icon(Icons.close),
+          icon: const Icon(PhosphorIconsBold.x),
           onPressed: () => update(() => draft['files'].remove(f)),
         ),
       ),
@@ -291,7 +294,7 @@ extension Forms on SchoolState {
   }) async {
     await api.call(op, data);
     fx('success');
-    toast(label('saved'), ok: true, stars: celebrate);
+    toast(label('saved'), ok: true, celebrate: celebrate);
     if (target != null) go(target);
     await sync();
   }
@@ -299,7 +302,7 @@ extension Forms on SchoolState {
   Widget submit(String op) => action(
     label('save'),
     () => run(() => commit(op, draft, target: previous ?? 'home')),
-    icon: Icons.check,
+    icon: PhosphorIconsBold.check,
   );
   bool get wideList =>
       MediaQuery.sizeOf(nav.currentContext!).width >= 850 &&
@@ -335,7 +338,7 @@ extension Forms on SchoolState {
     padding: const EdgeInsets.only(bottom: 12),
     child: TextField(
       decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(PhosphorIconsBold.magnifyingGlass),
         labelText: label('search'),
       ),
       onChanged: (s) => update(() => query = s.toLowerCase()),
@@ -350,7 +353,9 @@ extension Forms on SchoolState {
               query.isEmpty
                   ? label('empty')
                   : tr('No matching records', 'لا توجد نتائج مطابقة'),
-              query.isEmpty ? Icons.inbox_outlined : Icons.search_off,
+              query.isEmpty
+                  ? PhosphorIconsBold.tray
+                  : PhosphorIconsBold.magnifyingGlassMinus,
             ),
           ),
         ]
@@ -363,7 +368,7 @@ extension Forms on SchoolState {
           trailing: action(
             createUser,
             () => go('account', data: {'role': 'student'}, back: 'accounts'),
-            icon: Icons.person_add_alt_1_outlined,
+            icon: PhosphorIconsBold.userPlus,
           ),
         ),
         flow(
@@ -546,7 +551,7 @@ extension Forms on SchoolState {
                 }
               }
             },
-            icon: const Icon(Icons.download),
+            icon: const Icon(PhosphorIconsBold.downloadSimple),
             label: const Text('PNG'),
           ),
           TextButton(
@@ -600,7 +605,7 @@ extension Forms on SchoolState {
         await sync();
         toast(label('saved'), ok: true);
       }),
-      icon: Icons.check,
+      icon: PhosphorIconsBold.check,
     ),
   ];
   String catalogText(dynamic a) => switch (kind) {
@@ -653,7 +658,7 @@ extension Forms on SchoolState {
         await commit('catalog', {'kind': kind, 'school': false, ...draft});
         update(() => draft = {});
       }),
-      icon: Icons.check,
+      icon: PhosphorIconsBold.check,
     ),
     if (draft.isNotEmpty)
       TextButton(
@@ -665,10 +670,10 @@ extension Forms on SchoolState {
         (a) => Card(
           child: ListTile(
             title: Text(catalogText(a)),
-            leading: const Icon(Icons.edit_outlined),
+            leading: const Icon(PhosphorIconsBold.pencilSimple),
             onTap: () => update(() => draft = {...a}),
             trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(PhosphorIconsBold.trash),
               onPressed: () => run(() async {
                 if (await confirm(ctx, 'remove', catalogText(a))) {
                   await commit('remove', {'kind': kind, ...a});
@@ -713,10 +718,10 @@ extension Forms on SchoolState {
           .map(
             (s) => Card(
               child: ListTile(
-                leading: const Glyph(Icons.calendar_month_outlined, 1),
+                leading: const Glyph(PhosphorIconsBold.calendarBlank, 1),
                 title: Text(section(s['section_id'])),
                 subtitle: Text(monthTitle(s['month'].substring(0, 7))),
-                trailing: const Icon(Icons.edit),
+                trailing: const Icon(PhosphorIconsBold.pencilSimple),
                 onTap: () => run(() async {
                   final data = await api.call('monthly', {'id': s['id']});
                   final group = find('sections', s['section_id']);
@@ -754,7 +759,7 @@ extension Forms on SchoolState {
     return [
       ExpansionTile(
         title: Text(tr('Add or correct a lesson', 'إضافة حصة أو تصحيحها')),
-        leading: const Icon(Icons.edit_calendar),
+        leading: const Icon(PhosphorIconsBold.calendarPlus),
         children: [
           dayField(ctx, 'day', source: line),
           pick(
@@ -833,7 +838,7 @@ extension Forms on SchoolState {
               }
               draft = {...draft, 'csv': asCsv(data)}..remove('preview');
             }),
-            icon: Icons.playlist_add_check,
+            icon: PhosphorIconsBold.listChecks,
           ),
         ],
       ),
@@ -871,7 +876,7 @@ extension Forms on SchoolState {
           OutlinedButton.icon(
             onPressed: () =>
                 run(() => download('template.csv', utf8.encode('$header\n'))),
-            icon: const Icon(Icons.download),
+            icon: const Icon(PhosphorIconsBold.downloadSimple),
             label: Text(tr('CSV template', 'نموذج CSV')),
           ),
           OutlinedButton.icon(
@@ -891,7 +896,7 @@ extension Forms on SchoolState {
                 }
               }
             }),
-            icon: const Icon(Icons.upload),
+            icon: const Icon(PhosphorIconsBold.uploadSimple),
             label: Text(tr('Import CSV', 'استيراد CSV')),
           ),
         ],
@@ -921,7 +926,7 @@ extension Forms on SchoolState {
         () => run(() async {
           draft['preview'] = await api.call('preview', draft);
         }),
-        icon: Icons.preview,
+        icon: PhosphorIconsBold.eye,
       ),
       if (preview != null) ...[
         heading(
@@ -962,7 +967,7 @@ extension Forms on SchoolState {
                 );
               }
             }),
-            icon: Icons.auto_awesome,
+            icon: PhosphorIconsBold.checkCircle,
           ),
       ],
     ];

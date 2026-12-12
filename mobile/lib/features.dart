@@ -79,7 +79,7 @@ extension Features on SchoolState {
               childrenPadding: const EdgeInsets.all(16),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               leading: Glyph(
-                hw ? Icons.menu_book_outlined : Icons.campaign_outlined,
+                hw ? PhosphorIconsBold.bookOpen : PhosphorIconsBold.megaphone,
                 hw
                     ? 1
                     : p['audience'] == 'teachers'
@@ -213,7 +213,7 @@ extension Features on SchoolState {
     action(
       label('publish'),
       () => run(() => commit('post', draft, target: previous)),
-      icon: Icons.send,
+      icon: PhosphorIconsBold.paperPlaneTilt,
     ),
   ];
   List<Widget> grades() {
@@ -230,7 +230,7 @@ extension Features on SchoolState {
           child: ListTile(
             leading: wideList
                 ? null
-                : const Glyph(Icons.grade_outlined, 2, size: 36),
+                : const Glyph(PhosphorIconsBold.exam, 2, size: 36),
             title: wideList
                 ? tableCells([
                     if (teacher) Text(name('people', g['student_id'])),
@@ -382,7 +382,7 @@ extension Features on SchoolState {
             return Card(
               child: ListTile(
                 leading: wideList ? null : badge(n, avatar(p['name'])),
-                trailing: Icon(Icons.chat_bubble_outline_rounded),
+                trailing: Icon(PhosphorIconsBold.chat),
                 title: wideList
                     ? tableCells([
                         Row(
@@ -450,7 +450,7 @@ extension Features on SchoolState {
                 ? Center(
                     child: blank(
                       tr('Start a conversation', 'ابدأ المحادثة'),
-                      Icons.forum_outlined,
+                      PhosphorIconsBold.chats,
                     ),
                   )
                 : ListView.builder(
@@ -527,10 +527,18 @@ extension Features on SchoolState {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  IconButton.filled(
-                    tooltip: tr('Send', 'إرسال'),
-                    onPressed: () => run(() => loadChat(send: true)),
-                    icon: const Icon(Icons.send),
+                  Tooltip(
+                    message: tr('Send', 'إرسال'),
+                    child: SizedBox(
+                      width: 52,
+                      child: PrimaryButton(
+                        onPressed: () => run(() => loadChat(send: true)),
+                        child: const Icon(
+                          PhosphorIconsBold.paperPlaneTilt,
+                          size: 20,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -661,7 +669,7 @@ extension Features on SchoolState {
                   utf8.encode('\ufeff${attendanceCsv(records, section)}'),
                 ),
               ),
-              icon: Icons.download,
+              icon: PhosphorIconsBold.downloadSimple,
             ),
             Text(
               tr(
@@ -700,7 +708,7 @@ extension Features on SchoolState {
             child: ListTile(
               title: Text(p['name']),
               subtitle: Text(tr('Attendance not recorded', 'لم يُسجّل الحضور')),
-              trailing: const Icon(Icons.add),
+              trailing: const Icon(PhosphorIconsBold.plus),
               onTap: () => mark(ctx, p, filters['from'], group),
             ),
           ),
@@ -736,7 +744,7 @@ extension Features on SchoolState {
                 : Text(
                     "${date(r['day'])} · ${section(r['section_id'])}\n${r['editor_name']} · ${date(r['changed'], time: true)}",
                   ),
-            trailing: const Icon(Icons.edit_outlined),
+            trailing: const Icon(PhosphorIconsBold.pencilSimple),
             onTap: () => mark(ctx, r, r['day'], r['section_id']),
           ),
         ),

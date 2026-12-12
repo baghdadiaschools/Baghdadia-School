@@ -20,10 +20,6 @@ import AVFoundation
       }
     }
     channel.setMethodCallHandler { [weak self] call, result in
-      if call.method == "reduceTransparency" {
-        result(UIAccessibility.isReduceTransparencyEnabled)
-        return
-      }
       defer { result(nil) }
       guard soundReady, let self, UIApplication.shared.applicationState == .active,
             !session.isOtherAudioPlaying, !session.secondaryAudioShouldBeSilencedHint,

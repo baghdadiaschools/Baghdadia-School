@@ -2,19 +2,19 @@
 
 ## Responsive redesign
 
-- All 23 Flutter tests passed. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. The tests check square action buttons in two mirrored columns, tap the first button, and open and close both drawers at each width. At 390 pixels the admin tests also drag inwards from both edges with Arabic and English selected. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
-- A full-motion phone test samples staggered opacity values, holds and cancels a press, checks the icon rotation and scale targets, scrolls a hidden section into view, and checks that its reveal does not repeat. It checks the clipped blur, opaque fallback, badge size and position with a simulated bottom safe area, last item clearance, and scroll restoration after visiting settings. These tests do not measure frame rate.
+- All 24 Flutter tests passed. Sixteen combinations cover 390, 768, 1105 and 1440 logical pixels, both languages and both themes. Each opens the three dashboards and navigates to the role's feature screens with reduced motion enabled. The tests check square action buttons in two mirrored columns, tap the first button, and open and close both drawers at each width. At 390 pixels the admin tests also drag inwards from both edges with Arabic and English selected. These widget tests use isolated test fixtures and check Flutter exceptions including layout overflows. They do not submit every form or check every possible string.
+- A full-motion phone test samples staggered opacity values, holds and cancels a press, checks the icon rotation and scale targets, scrolls a hidden section into view, and checks that its reveal does not repeat. It checks opaque tile fills, 2 px borders, crisp shadow offsets, absence of backdrop filters, badge size and position with a simulated bottom safe area, last item clearance, and scroll restoration after visiting settings. A separate test checks primary button displacement and release, and verifies that badge feedback runs only on a count change with motion enabled. These tests do not measure frame rate.
 - The additional phone test focuses the Arabic message composer with 150% text and a simulated keyboard. It checks that the input stays above the settings control and both remain above the keyboard.
 - The release web build and HTTP/PostgreSQL suite passed, including a separate live Flutter HTTP client test. New checks cover recorded, absent and missing totals and limit activity summaries to administrators. Activity contains only editor name, action and timestamp.
 - The fixed pill has one action. A full-motion phone test opens the modal sheet, switches to dark mode, switches to Arabic, checks the sheet direction, and verifies that closing it preserves the dashboard position. The composer test opens and closes the sheet with 150% text, changes the keyboard inset and checks the unsent text. All three roles open Settings from the side menu and test theme persistence across widget restarts.
-- Flutter analysis reported eight informational notices (seven SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
+- Flutter analysis reported five informational notices (four SDK deprecation notices and one widget key convention), no warnings or errors. No physical-device or frame-rate testing was performed.
 - Screenshots generated with the capture flag below are Flutter widget renders with fictional records. The application uses the authenticated school API. Captures are written to `mobile/build/screens`.
 
 The optional motion capture uses a Flutter widget test with a simulated clock at 390 × 844 logical pixels. It renders 264 frames at 2× density. The 30 fps encoding rate describes the video only. The test presses a tile, scrolls twice, opens the sheet, changes appearance and language, and closes the sheet. To reproduce from `mobile` with FFmpeg on PATH, run the following commands.
 
 ```sh
 flutter test --no-pub test/record_motion.dart
-ffmpeg -framerate 30 -i build/motion/%04d.png -frames:v 264 -pix_fmt yuv420p -c:v libx264 -crf 17 -movflags +faststart -an build/Baghdadia-glass.mp4
+ffmpeg -framerate 30 -i build/motion/%04d.png -frames:v 264 -pix_fmt yuv420p -c:v libx264 -crf 17 -movflags +faststart -an build/Baghdadia.mp4
 ```
 
 ## Test environment
@@ -28,7 +28,7 @@ Install the dependencies in [README.md](README.md), including server dev depende
 ```sh
 cd mobile
 flutter pub get
-flutter analyze --no-pub
+flutter analyze --no-pub --no-fatal-infos
 flutter test --no-pub -r expanded --dart-define=CAPTURE=true
 flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --no-pub
 cd ../server

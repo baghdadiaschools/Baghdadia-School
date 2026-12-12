@@ -13,7 +13,7 @@ class Reveal extends StatefulWidget {
 class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   late final AnimationController controller = AnimationController(
     vsync: this,
-    duration: 440.ms,
+    duration: 350.ms,
   );
   ScrollPosition? position;
   Timer? delay;
@@ -61,7 +61,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
       if (stagger == 0) {
         controller.forward();
       } else {
-        delay = Timer((stagger * 48).ms, () {
+        delay = Timer((stagger * 38).ms, () {
           if (mounted) controller.forward();
         });
       }
@@ -99,7 +99,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
         return Opacity(
           opacity: Curves.easeOut.transform(min(1, t * 1.6)),
           child: Transform.translate(
-            offset: Offset(0, 20 * (1 - spring)),
+            offset: Offset(0, 14 * (1 - spring)),
             transformHitTests: false,
             child: Transform.scale(
               scale: .96 + .04 * spring,
@@ -162,12 +162,23 @@ class _ScrollHeaderState extends State<ScrollHeader> {
         ),
         LayoutId(
           id: 'bar',
-          child: Glass(
-            widget.header,
-            kind: GlassKind.header,
-            radius: 0,
-            active: elevated,
-            reduced: widget.reduced,
+          child: AnimatedContainer(
+            duration: widget.reduced ? Duration.zero : Ui.fast,
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border(
+                bottom: BorderSide(
+                  color: elevated
+                      ? context.frame
+                      : context.colors.outlineVariant,
+                  width: 2,
+                ),
+              ),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: widget.header,
+            ),
           ),
         ),
       ],
@@ -226,8 +237,13 @@ class _SettingsPillState extends State<SettingsPill> {
       scale: !widget.reduced && down ? .955 : 1,
       duration: time,
       curve: down ? Curves.easeOut : Curves.easeOutBack,
-      child: Glass(
-        InkWell(
+      child: TactileSurface(
+        color: context.dark ? ink : Ui.butter,
+        down: down,
+        focused: focus,
+        reduced: widget.reduced,
+        radius: 100,
+        child: InkWell(
           customBorder: const StadiumBorder(),
           onFocusChange: (v) => setState(() => focus = v),
           onHover: (v) => setState(() => hover = v),
@@ -255,7 +271,7 @@ class _SettingsPillState extends State<SettingsPill> {
                     curve: Curves.easeOutCubic,
                     duration: time,
                     child: Icon(
-                      CupertinoIcons.gear_alt,
+                      PhosphorIconsBold.gearSix,
                       size: 24,
                       color: context.dark ? gold : blue,
                     ),
@@ -275,29 +291,78 @@ class _SettingsPillState extends State<SettingsPill> {
             ),
           ),
         ),
-        kind: GlassKind.pill,
-        radius: 100,
-        focused: focus,
-        active: hover || focus || down,
-        reduced: widget.reduced,
       ),
     );
   }
 }
 
-// A finite drift plays once on entry. Only the illustration repaints.
-class CampusScene extends StatelessWidget {
-  const CampusScene(this.reduced, {super.key});
+/// Preserve the child and its gestures when a fresh server count arrives.
+class CountBadge extends StatefulWidget {
+  const CountBadge({
+    super.key,
+    required this.count,
+    required this.reduced,
+    required this.child,
+  });
+  final int count;
   final bool reduced;
+  final Widget child;
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: reduced
-        ? const CustomPaint(painter: Campus())
-        : TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: 5600.ms,
-            builder: (ctx, t, _) =>
-                CustomPaint(painter: Campus(sin(t * 2 * pi) * sin(t * pi))),
-          ),
+  State<CountBadge> createState() => _CountBadgeState();
+}
+
+class _CountBadgeState extends State<CountBadge>
+    with SingleTickerProviderStateMixin {
+  late final controller = AnimationController(
+    vsync: this,
+    duration: Ui.shift,
+    value: 1,
+  );
+  late final pop = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 1.28,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 40,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.28,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeInOut)),
+      weight: 60,
+    ),
+  ]).animate(controller);
+
+  @override
+  void didUpdateWidget(CountBadge old) {
+    super.didUpdateWidget(old);
+    if (widget.reduced || widget.count == 0) {
+      controller.value = 1;
+    } else if (old.count != widget.count) {
+      controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Badge(
+    isLabelVisible: widget.count > 0,
+    backgroundColor: gold,
+    textColor: ink,
+    label: ScaleTransition(
+      scale: pop,
+      child: Text(
+        '${widget.count}',
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+    ),
+    child: widget.child,
   );
 }

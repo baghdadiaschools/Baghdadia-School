@@ -1,42 +1,23 @@
 part of 'main.dart';
 
 abstract final class Ui {
-  static const gap = 16.0, corner = 22.0, pad = 24.0;
+  static const gap = 16.0, corner = 20.0, pad = 24.0;
   static const fast = Duration(milliseconds: 130),
       shift = Duration(milliseconds: 220),
       page = Duration(milliseconds: 360);
-  static const playful = Color(0xff4678f5),
-      powder = Color(0xffeaf2ff),
-      butter = Color(0xfffff3b0);
-  static const banner = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xff082b7e), blue, Color(0xff1954c9), Color(0xff598dfe)],
-    stops: [0, .32, .71, 1],
-  );
-  static const tones = [
-    Color(0xff2457c5),
-    Color(0xff10776c),
-    Color(0xffaa550d),
-    Color(0xff7151b9),
-    Color(0xffb73c68),
-    Color(0xff246990),
-  ];
-  static const pastels = [
+  static const powder = Color(0xffeaf2ff), butter = Color(0xfffff6cc);
+  static const tiles = [
     powder,
-    Color(0xffdef6ee),
     butter,
-    Color(0xffefe9ff),
-    Color(0xffffe5ee),
-    Color(0xffdff2ff),
+    Colors.white,
+    powder,
+    butter,
+    Colors.white,
   ];
-  static const lightTones = [
-    Color(0xff9cbcff),
-    Color(0xff74dfc5),
-    Color(0xffffc678),
-    Color(0xffceb8ff),
-    Color(0xffffaac8),
-    Color(0xff97d5fa),
+  static const nightTiles = [
+    Color(0xff1f385f),
+    Color(0xff25314a),
+    Color(0xff182942),
   ];
   static const title = TextStyle(
     fontSize: 20,
@@ -60,9 +41,14 @@ abstract final class Ui {
 extension Palette on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   bool get dark => colors.brightness == Brightness.dark;
-  Color tone(int n) => (dark ? Ui.lightTones : Ui.tones)[n % 6];
-  Color tint(int n) =>
-      dark ? tone(n).withValues(alpha: .13) : Ui.pastels[n % 6];
+  Color get frame => dark ? const Color(0xff8daee5) : ink;
+  Color get stamp => dark ? const Color(0xff030a19) : ink;
+  Color tone(int n) => dark && n.isOdd ? gold : colors.primary;
+  Color tint(int n) => dark
+      ? const Color(0xff263d64)
+      : n.isEven
+      ? Ui.powder
+      : Ui.butter;
   TextStyle get meta =>
       TextStyle(fontSize: 13, height: 1.55, color: colors.onSurfaceVariant);
   bool get bigText => MediaQuery.textScalerOf(this).scale(16) > 20;
@@ -70,9 +56,9 @@ extension Palette on BuildContext {
 
 ThemeData design(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final text = dark ? const Color(0xfff3f6ff) : const Color(0xff192747);
+  final text = dark ? const Color(0xfff3f6ff) : ink;
   final sub = dark ? const Color(0xffb3c1db) : const Color(0xff526483);
-  final border = dark ? const Color(0xff2c3b57) : const Color(0xffdce6f8);
+  final border = dark ? const Color(0xff536d97) : const Color(0xffb7c7e1);
   final surface = dark ? const Color(0xff192843) : Colors.white;
   final primary = dark ? const Color(0xffa5c2ff) : blue;
   final scheme = ColorScheme.fromSeed(seedColor: blue, brightness: brightness)
@@ -84,9 +70,7 @@ ThemeData design(Brightness brightness) {
         onSurfaceVariant: sub,
         outlineVariant: border,
         secondary: primary,
-        secondaryContainer: dark
-            ? const Color(0xff263d68)
-            : const Color(0xffe7efff),
+        secondaryContainer: dark ? const Color(0xff263d68) : Ui.powder,
         onSecondaryContainer: primary,
         surfaceContainerLow: surface,
         surfaceContainerHighest: dark
@@ -104,7 +88,7 @@ ThemeData design(Brightness brightness) {
     fontFamilyFallback: const ['Tajawal'],
     scaffoldBackgroundColor: dark ? navy : snow,
     visualDensity: VisualDensity.standard,
-    focusColor: primary.withValues(alpha: .2),
+    splashFactory: NoSplash.splashFactory,
     dividerTheme: DividerThemeData(color: border, space: 1),
     textTheme: TextTheme(
       bodyMedium: TextStyle(color: text, fontSize: 14, height: 1.55),
@@ -151,7 +135,7 @@ ThemeData design(Brightness brightness) {
       filled: true,
       fillColor: surface,
       border: edge(border),
-      enabledBorder: edge(border),
+      enabledBorder: edge(sub, 1.5),
       focusedBorder: edge(primary, 2),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       hintStyle: TextStyle(color: sub),
@@ -164,9 +148,15 @@ ThemeData design(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: Colors.transparent,
+        disabledBackgroundColor: Colors.transparent,
+        foregroundColor: ink,
+        disabledForegroundColor: const Color(0xff546279),
+        elevation: 0,
+        shadowColor: Colors.transparent,
         shape: shape,
         minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         textStyle: const TextStyle(
           fontFamily: 'Nunito',
           fontFamilyFallback: ['Tajawal'],
@@ -180,7 +170,7 @@ ThemeData design(Brightness brightness) {
       style: OutlinedButton.styleFrom(
         shape: shape,
         minimumSize: const Size(44, 46),
-        side: BorderSide(color: border),
+        side: BorderSide(color: primary, width: 1.5),
       ),
     ),
     chipTheme: ChipThemeData(
@@ -208,15 +198,6 @@ class Panel extends StatelessWidget {
       color: color ?? context.colors.surface,
       border: Border.all(color: context.colors.outlineVariant),
       borderRadius: BorderRadius.circular(Ui.corner),
-      boxShadow: context.dark
-          ? null
-          : const [
-              BoxShadow(
-                offset: Offset(0, 5),
-                blurRadius: 16,
-                color: Color(0x0b21478f),
-              ),
-            ],
     ),
     child: Material(type: MaterialType.transparency, child: child),
   );
@@ -285,8 +266,11 @@ class _PressState extends State<Press> {
   Widget build(BuildContext context) {
     final active = hover || focused;
     final tile = widget.tile;
-    final warm = tile == 1 || tile == 4;
-    const radius = 27.0;
+    final fill = tile == null
+        ? context.colors.surface
+        : context.dark
+        ? Ui.nightTiles[tile % 3]
+        : Ui.tiles[tile % 6];
     return AnimatedScale(
       scale: down && !widget.reduced ? .96 : 1,
       duration: widget.reduced
@@ -295,32 +279,24 @@ class _PressState extends State<Press> {
           ? Ui.fast
           : Ui.page,
       curve: down ? Curves.easeOut : Curves.easeOutBack,
-      child: AnimatedContainer(
-        duration: widget.reduced ? Duration.zero : Ui.shift,
-        transform: Matrix4.translationValues(
-          0,
-          active && !widget.reduced && !down ? -4 : 0,
-          0,
-        ),
-        child: Glass(
-          InkWell(
-            borderRadius: BorderRadius.circular(radius),
-            onHover: (v) => setState(() => hover = v),
-            onFocusChange: (v) => setState(() => focused = v),
-            onHighlightChanged: (v) => setState(() => down = v),
-            onTap: widget.onTap,
-            child: _PressSignal(
-              down: down,
-              active: active,
-              reduced: widget.reduced,
-              child: widget.child,
-            ),
+      child: TactileSurface(
+        color: fill,
+        down: down,
+        focused: focused,
+        reduced: widget.reduced,
+        lift: active,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Ui.corner),
+          onHover: (v) => setState(() => hover = v),
+          onFocusChange: (v) => setState(() => focused = v),
+          onHighlightChanged: (v) => setState(() => down = v),
+          onTap: widget.onTap,
+          child: _PressSignal(
+            down: down,
+            active: active,
+            reduced: widget.reduced,
+            child: widget.child,
           ),
-          active: active || down,
-          focused: focused,
-          reduced: widget.reduced,
-          warm: warm,
-          radius: radius,
         ),
       ),
     );
@@ -424,8 +400,7 @@ Widget avatar(String name, {double size = 40}) => Builder(
 
 // The school courtyard is drawn at any scale, anchored to the end of the banner.
 class Campus extends CustomPainter {
-  const Campus([this.drift = 0]);
-  final double drift;
+  const Campus();
   @override
   void paint(Canvas c, Size size) {
     final scale = min(size.width / 480, size.height / 190);
@@ -436,7 +411,7 @@ class Campus extends CustomPainter {
         distant = Color(0xff4575d6),
         shadow = Color(0xff193e91),
         roof = Color(0xff2d60bc),
-        glass = Color(0xff699bf0),
+        pane = Color(0xff699bf0),
         stone = Color(0xffccddff),
         white = Color(0xfff9fbff),
         ochre = Color(0xffffbe47);
@@ -486,7 +461,7 @@ class Campus extends CustomPainter {
       const Offset(38, 121),
     ]) {
       c.save();
-      c.translate(cloud.dx + 15 * drift, cloud.dy + 4 * drift);
+      c.translate(cloud.dx, cloud.dy);
       rect(0, 0, 63, 5, distant, 3);
       circle(31, 0, 12, distant);
       circle(18, 0, 7, distant);
@@ -497,7 +472,7 @@ class Campus extends CustomPainter {
       rect(80 + i * 32, 151 - ((i * 37) % 53), 30, 97, distant, 3);
     }
     for (final x in [78.0, 153.0, 192.0, 446.0]) {
-      final y = 26 + x % 41 + drift * 6;
+      final y = 26 + x % 41;
       line(x, y, x + 6, y + 4, white, 1.6);
       line(x + 6, y + 4, x + 12, y - 2, white, 1.6);
     }
@@ -511,7 +486,7 @@ class Campus extends CustomPainter {
           final a = x + 9 + 22 * i;
           rect(a, y, 14, 22, white, 2);
           rect(a + 2, y + 2, 10, 17, roof);
-          rect(a + 4, y + 5, 8, 14, glass);
+          rect(a + 4, y + 5, 8, 14, pane);
           rect(a + 2, y + 10, 10, 1, stone);
         }
       }
@@ -540,7 +515,7 @@ class Campus extends CustomPainter {
     rect(245, 137, 36, 42, white);
     circle(263, 137, 15, roof);
     rect(248, 137, 30, 42, shadow);
-    rect(262, 137, 2, 41, glass);
+    rect(262, 137, 2, 41, pane);
     rect(248, 137, 30, 3, stone);
     for (int i = 0; i < 3; i++) {
       rect(199 - i * 5, 177 + i * 4, 128 + i * 10, 4, i.isEven ? stone : white);
@@ -549,7 +524,7 @@ class Campus extends CustomPainter {
       final y = 112 + x % 24;
       c.drawOval(
         Rect.fromCenter(center: Offset(x, y), width: 31, height: 68),
-        p..color = x == 100 || x == 461 ? ochre : const Color(0xff50c5b2),
+        p..color = x == 100 || x == 461 ? ochre : stone,
       );
       line(x, y - 12, x, 181, shadow, 3);
       line(x, y + 12, x + 9, y + 2, shadow);
@@ -575,11 +550,10 @@ class Campus extends CustomPainter {
         );
       }
     }
-    c.translate(drift * 10, -drift * 10);
     poly([90, 25, 133, 25, 111, 47, 108, 34], gold);
     poly([108, 34, 133, 25, 113, 38, 111, 47], ochre);
   }
 
   @override
-  bool shouldRepaint(Campus oldDelegate) => oldDelegate.drift != drift;
+  bool shouldRepaint(Campus oldDelegate) => false;
 }

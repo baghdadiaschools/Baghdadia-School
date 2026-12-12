@@ -43,18 +43,19 @@ extension Workspace on SchoolState {
               duration: 410.ms,
               curve: Curves.easeOutBack,
             );
-  Widget blank(String text, [IconData icon = Icons.inbox_outlined]) => Builder(
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
-      child: Column(
-        children: [
-          Glyph(icon, 0, size: 42),
-          const SizedBox(height: 10),
-          Text(text, style: ctx.meta, textAlign: TextAlign.center),
-        ],
-      ),
-    ),
-  );
+  Widget blank(String text, [IconData icon = PhosphorIconsBold.tray]) =>
+      Builder(
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
+          child: Column(
+            children: [
+              Glyph(icon, 0, size: 42),
+              const SizedBox(height: 10),
+              Text(text, style: ctx.meta, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      );
   Future<void> refreshPage() => run(() async {
     await sync();
     if (page == 'thread') await loadChat();
@@ -164,9 +165,9 @@ extension Workspace on SchoolState {
                         count(k),
                         Icon(
                           k == 'home'
-                              ? CupertinoIcons.square_grid_2x2
+                              ? PhosphorIconsBold.squaresFour
                               : k == 'news'
-                              ? CupertinoIcons.doc_text
+                              ? PhosphorIconsBold.newspaper
                               : icons[k],
                           size: 21,
                           color: color,
@@ -219,7 +220,7 @@ extension Workspace on SchoolState {
                   ),
                   IconButton(
                     tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
-                    icon: const Icon(CupertinoIcons.xmark),
+                    icon: const Icon(PhosphorIconsBold.x),
                     onPressed: () => workspaceKey.currentState?.closeDrawer(),
                   ),
                 ],
@@ -305,7 +306,7 @@ extension Workspace on SchoolState {
             child: Builder(
               builder: (sc) => IconButton(
                 tooltip: MaterialLocalizations.of(sc).openAppDrawerTooltip,
-                icon: const Icon(CupertinoIcons.line_horizontal_3),
+                icon: const Icon(PhosphorIconsBold.list),
                 onPressed: () {
                   FocusManager.instance.primaryFocus?.unfocus();
                   Scaffold.of(sc).openDrawer();
@@ -335,14 +336,14 @@ extension Workspace on SchoolState {
             IconButton(
               tooltip: tr('Refresh', 'تحديث'),
               onPressed: refreshPage,
-              icon: const Icon(CupertinoIcons.arrow_clockwise, size: 21),
+              icon: const Icon(PhosphorIconsBold.arrowClockwise, size: 21),
             ),
           SizedBox.square(
             dimension: 48,
             child: IconButton(
               tooltip: tr('Notifications and updates', 'التنبيهات والمستجدات'),
               key: const ValueKey('show-alerts'),
-              icon: badge(pending, const Icon(CupertinoIcons.bell)),
+              icon: badge(pending, const Icon(PhosphorIconsBold.bell)),
               onPressed: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 workspaceKey.currentState?.openEndDrawer();
@@ -397,7 +398,7 @@ extension Workspace on SchoolState {
                     avatar(me['name'], size: compact ? 32 : 38),
                     if (!compact) ...[
                       const SizedBox(width: 6),
-                      const Icon(Icons.expand_more, size: 19),
+                      const Icon(PhosphorIconsBold.caretDown, size: 19),
                     ],
                   ],
                 ),
@@ -461,7 +462,8 @@ extension Workspace on SchoolState {
                             Row(
                               children: [
                                 Glyph(
-                                  icons[previous] ?? Icons.edit_note_rounded,
+                                  icons[previous] ??
+                                      PhosphorIconsBold.notePencil,
                                   0,
                                 ),
                                 const SizedBox(width: 12),
@@ -495,62 +497,60 @@ extension Workspace on SchoolState {
         onEndDrawerChanged: (opened) => fx(opened ? 'open' : 'close'),
         drawer: Drawer(
           width: min(324.0, MediaQuery.sizeOf(ctx).width * .9),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          child: Glass(
-            Builder(builder: sidebar),
-            kind: GlassKind.navigation,
-            reduced: reduced,
+          backgroundColor: ctx.colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Ui.corner),
+            side: BorderSide(color: ctx.frame, width: 2),
           ),
+          elevation: 0,
+          child: Builder(builder: sidebar),
         ),
         endDrawer: Drawer(
           width: min(410.0, MediaQuery.sizeOf(ctx).width * .94),
-          backgroundColor: Colors.transparent,
+          backgroundColor: ctx.colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Ui.corner),
+            side: BorderSide(color: ctx.frame, width: 2),
+          ),
           elevation: 0,
-          child: Glass(
-            Builder(
-              builder: (ctx) => SafeArea(
-                child: Column(
-                  children: [
-                    ListTile(
-                      title: Text(label('alerts'), style: Ui.title),
-                      trailing: IconButton(
-                        tooltip: MaterialLocalizations.of(
-                          ctx,
-                        ).closeButtonTooltip,
-                        onPressed: () =>
-                            workspaceKey.currentState?.closeEndDrawer(),
-                        icon: const Icon(CupertinoIcons.xmark),
-                      ),
+          child: Builder(
+            builder: (ctx) => SafeArea(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(label('alerts'), style: Ui.title),
+                    trailing: IconButton(
+                      tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
+                      onPressed: () =>
+                          workspaceKey.currentState?.closeEndDrawer(),
+                      icon: const Icon(PhosphorIconsBold.x),
                     ),
-                    const Divider(),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
-                        children: [
-                          stackOf([
-                            ...notifications(ctx),
-                            ...sideUpdates(ctx),
-                          ], gap: 16),
-                        ],
-                      ),
+                  ),
+                  const Divider(),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        stackOf([
+                          ...notifications(ctx),
+                          ...sideUpdates(ctx),
+                        ], gap: 16),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            kind: GlassKind.navigation,
-            reduced: reduced,
           ),
         ),
-        body: Atmosphere(
-          reduced: reduced,
+        body: ColoredBox(
+          color: Theme.of(ctx).scaffoldBackgroundColor,
           child: SafeArea(
             bottom: false,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                BackdropGroup(
+                RepaintBoundary(
                   child: ScrollHeader(
                     page: page,
                     reduced: reduced,
@@ -626,7 +626,7 @@ extension Workspace on SchoolState {
     final large = MediaQuery.sizeOf(ctx).width >= 960;
     final loginPanel = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 460),
-      child: GlassPanel(
+      child: FramedPanel(
         stackOf([
           if (!large) Center(child: brandLogo(72)),
           Text(
@@ -646,7 +646,7 @@ extension Workspace on SchoolState {
             style: ctx.meta.copyWith(fontSize: 15),
           ),
           if (offline)
-            FilledButton(
+            PrimaryButton(
               onPressed: busy ? null : () => run(restore),
               child: Text(label('retry')),
             )
@@ -661,13 +661,13 @@ extension Workspace on SchoolState {
               onSubmitted: login,
               decoration: InputDecoration(
                 labelText: label('code'),
-                prefixIcon: const Icon(Icons.key_rounded),
+                prefixIcon: const Icon(PhosphorIconsBold.key),
               ),
             ),
-            FilledButton.icon(
+            PrimaryButton.icon(
               onPressed: busy ? null : () => login(code.text),
               label: Text(label('login')),
-              icon: const Icon(Icons.arrow_forward_rounded),
+              icon: const Icon(PhosphorIconsBold.arrowRight),
               iconAlignment: IconAlignment.end,
             ),
             OutlinedButton.icon(
@@ -683,7 +683,7 @@ extension Workspace on SchoolState {
                         await login(scan);
                       }
                     },
-              icon: const Icon(Icons.qr_code_scanner),
+              icon: const Icon(PhosphorIconsBold.qrCode),
               label: Text(tr('Scan QR code', 'مسح رمز QR')),
             ),
           ],
@@ -692,7 +692,7 @@ extension Workspace on SchoolState {
             Text(problem, style: TextStyle(color: ctx.colors.error)),
           TextButton.icon(
             onPressed: () => update(() => prefs['lang'] = ar ? 'en' : 'ar'),
-            icon: const Icon(Icons.language),
+            icon: const Icon(PhosphorIconsBold.translate),
             label: Text(ar ? 'English' : 'العربية'),
           ),
         ]),
@@ -701,8 +701,8 @@ extension Workspace on SchoolState {
     );
     return Scaffold(
       key: const ValueKey('login'),
-      body: Atmosphere(
-        reduced: reduced,
+      body: ColoredBox(
+        color: Theme.of(ctx).scaffoldBackgroundColor,
         child: SafeArea(
           child: Row(
             children: [
@@ -807,63 +807,76 @@ extension Preferences on SchoolState {
       child: FractionallySizedBox(
         heightFactor: .91,
         alignment: Alignment.bottomCenter,
-        child: Glass(
-          Column(
-            key: const ValueKey('preferences-sheet'),
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: ctx.colors.onSurface.withValues(alpha: .22),
-                  borderRadius: BorderRadius.circular(10),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: reduced ? 1.0 : .965, end: 1.0),
+          duration: reduced ? Duration.zero : Ui.page,
+          curve: Curves.easeOutBack,
+          builder: (_, scale, child) => Transform.scale(
+            scale: scale,
+            alignment: Alignment.bottomCenter,
+            child: child,
+          ),
+          child: TactileSurface(
+            color: Theme.of(ctx).scaffoldBackgroundColor,
+            child: Column(
+              key: const ValueKey('preferences-sheet'),
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: ctx.colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(22, 6, 12, 8),
-                child: Row(
-                  children: [
-                    Icon(CupertinoIcons.gear_alt, color: ctx.colors.primary),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(label('settings'), style: Ui.title)),
-                    IconButton(
-                      key: const ValueKey('close-settings'),
-                      onPressed: () => Navigator.pop(ctx),
-                      tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
-                      icon: const Icon(CupertinoIcons.xmark, size: 20),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                height: 2,
-                child: busy ? const LinearProgressIndicator() : null,
-              ),
-              Expanded(
-                child: IgnorePointer(
-                  ignoring: busy,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(22, 6, 12, 8),
+                  child: Row(
                     children: [
-                      if (problem.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            problem,
-                            style: TextStyle(color: ctx.colors.error),
-                          ),
-                        ),
-                      ...preferences(ctx),
+                      Icon(
+                        PhosphorIconsBold.gearSix,
+                        color: ctx.colors.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(label('settings'), style: Ui.title)),
+                      IconButton(
+                        key: const ValueKey('close-settings'),
+                        onPressed: () => Navigator.pop(ctx),
+                        tooltip: MaterialLocalizations.of(
+                          ctx,
+                        ).closeButtonTooltip,
+                        icon: const Icon(PhosphorIconsBold.x, size: 20),
+                      ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                SizedBox(
+                  height: 2,
+                  child: busy ? const LinearProgressIndicator() : null,
+                ),
+                Expanded(
+                  child: IgnorePointer(
+                    ignoring: busy,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                      children: [
+                        if (problem.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              problem,
+                              style: TextStyle(color: ctx.colors.error),
+                            ),
+                          ),
+                        ...preferences(ctx),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          kind: GlassKind.sheet,
-          radius: 30,
-          reduced: reduced,
         ),
       ),
     );
@@ -901,9 +914,6 @@ extension Preferences on SchoolState {
       flow([
         stackOf([
           Panel(
-            color: ctx.colors.surface.withValues(
-              alpha: GlassPolicy.opaque(ctx) ? 1 : .72,
-            ),
             padding: 16,
             stackOf([
               Row(
@@ -934,7 +944,7 @@ extension Preferences on SchoolState {
                   ),
               Row(
                 children: [
-                  const Glyph(CupertinoIcons.checkmark_shield, 1, size: 34),
+                  const Glyph(PhosphorIconsBold.shieldCheck, 1, size: 34),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -947,9 +957,6 @@ extension Preferences on SchoolState {
             ], gap: 10),
           ),
           Panel(
-            color: ctx.colors.surface.withValues(
-              alpha: GlassPolicy.opaque(ctx) ? 1 : .72,
-            ),
             padding: 16,
             stackOf([
               choices('lang', ['ar', 'en']),
@@ -960,9 +967,6 @@ extension Preferences on SchoolState {
         ]),
         stackOf([
           Panel(
-            color: ctx.colors.surface.withValues(
-              alpha: GlassPolicy.opaque(ctx) ? 1 : .72,
-            ),
             padding: 16,
             stackOf([
               heading(tr('Interaction', 'التفاعل')),
@@ -983,9 +987,6 @@ extension Preferences on SchoolState {
             ], gap: 4),
           ),
           Panel(
-            color: ctx.colors.surface.withValues(
-              alpha: GlassPolicy.opaque(ctx) ? 1 : .72,
-            ),
             padding: 16,
             stackOf([
               ExpansionTile(

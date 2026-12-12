@@ -152,23 +152,23 @@ const labels = <String, List<String>>{
   'server': ["Server error. Please retry.", "خطأ في الخادم. أعد المحاولة."],
 };
 const icons = {
-  'grades': CupertinoIcons.rosette,
-  'messages': CupertinoIcons.chat_bubble_2,
-  'announcements': CupertinoIcons.bell,
-  'homework': CupertinoIcons.book,
-  'assign': CupertinoIcons.square_pencil,
-  'broadcast': CupertinoIcons.bell,
-  'students': CupertinoIcons.chat_bubble_2,
-  'office': CupertinoIcons.envelope,
-  'manage': CupertinoIcons.rosette,
-  'attendance': CupertinoIcons.checkmark_square,
-  'accounts': CupertinoIcons.person_2,
-  'staff': CupertinoIcons.envelope,
-  'schedule': CupertinoIcons.calendar,
-  'send': CupertinoIcons.chat_bubble_2,
-  'history': CupertinoIcons.square_list,
-  'catalog': CupertinoIcons.book,
-  'settings': CupertinoIcons.gear_alt,
+  'grades': PhosphorIconsDuotone.exam,
+  'messages': PhosphorIconsDuotone.chatsCircle,
+  'announcements': PhosphorIconsDuotone.bellRinging,
+  'homework': PhosphorIconsDuotone.notebook,
+  'assign': PhosphorIconsDuotone.notePencil,
+  'broadcast': PhosphorIconsDuotone.megaphone,
+  'students': PhosphorIconsDuotone.chats,
+  'office': PhosphorIconsDuotone.envelopeOpen,
+  'manage': PhosphorIconsDuotone.listNumbers,
+  'attendance': PhosphorIconsDuotone.listChecks,
+  'accounts': PhosphorIconsDuotone.users,
+  'staff': PhosphorIconsDuotone.presentationChart,
+  'schedule': PhosphorIconsDuotone.calendarBlank,
+  'send': PhosphorIconsDuotone.chats,
+  'history': PhosphorIconsDuotone.clipboard,
+  'catalog': PhosphorIconsDuotone.books,
+  'settings': PhosphorIconsDuotone.gearSix,
 };
 
 extension Dashboard on SchoolState {
@@ -207,21 +207,10 @@ extension Dashboard on SchoolState {
     ).where((p) => !p['read'] && p['author'] != me['id']).length;
   }
 
-  Widget badge(int n, Widget child) => n == 0
-      ? child
-      : Badge(
-          backgroundColor: gold,
-          textColor: navy,
-          label: reduced
-              ? Text('$n')
-              : Text(
-                  '$n',
-                  key: ValueKey(n),
-                ).animate().scale(curve: Curves.easeOutBack, duration: 350.ms),
-          child: child,
-        );
+  Widget badge(int n, Widget child) =>
+      CountBadge(count: n, reduced: reduced, child: child);
   Widget logout(BuildContext ctx) => ListTile(
-    leading: const Icon(Icons.logout),
+    leading: const Icon(PhosphorIconsBold.signOut),
     title: Text(label('logout')),
     onTap: () => run(() async {
       if (await confirm(ctx, 'logout')) {

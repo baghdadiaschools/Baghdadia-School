@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:baghdadia/main.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:baghdadia/symbols.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -188,10 +188,14 @@ Future<void> fonts() async {
     arabic.addFont(rootBundle.load('fonts/Tajawal-$weight.ttf'));
   }
   await arabic.load();
-  await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
-        rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
-      ))
-      .load();
+  for (final weight in ['Duotone', 'Bold']) {
+    await (FontLoader('packages/phosphor_flutter/Phosphor$weight')..addFont(
+          rootBundle.load(
+            'packages/phosphor_flutter/lib/fonts/Phosphor-$weight.ttf',
+          ),
+        ))
+        .load();
+  }
   for (final font in {
     'Nunito': 'Nunito.ttf',
     'MaterialIcons': 'MaterialIcons-Regular.otf',
@@ -205,6 +209,70 @@ Future<void> fonts() async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(fonts);
+  testWidgets('Primary press and count feedback only on updates', (t) async {
+    int taps = 0;
+    Widget view(int count, {bool reduced = false}) => MaterialApp(
+      theme: design(Brightness.light),
+      home: Scaffold(
+        body: Column(
+          children: [
+            PrimaryButton(
+              onPressed: () => taps++,
+              child: const Text('Publish'),
+            ),
+            CountBadge(
+              count: count,
+              reduced: reduced,
+              child: const Icon(PhosphorIconsBold.bell),
+            ),
+          ],
+        ),
+      ),
+    );
+    await t.pumpWidget(view(2));
+    final button = find.byType(PrimaryButton);
+    final surface = find
+        .descendant(of: button, matching: find.byType(AnimatedContainer))
+        .first;
+    Offset shadow() =>
+        (t.widget<AnimatedContainer>(surface).decoration as BoxDecoration)
+            .boxShadow!
+            .single
+            .offset;
+    final start = t.getCenter(find.text('Publish'));
+    expect(shadow(), const Offset(3, 4));
+    final g = await t.startGesture(start);
+    await t.pumpAndSettle();
+    expect(t.getCenter(find.text('Publish')), start + const Offset(2, 3));
+    expect(shadow(), const Offset(1, 1));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(taps, 1);
+    expect(t.getCenter(find.text('Publish')), start);
+    expect(shadow(), const Offset(3, 4));
+    double scale() => t
+        .widget<ScaleTransition>(
+          find
+              .descendant(
+                of: find.byType(CountBadge),
+                matching: find.byType(ScaleTransition),
+              )
+              .last,
+        )
+        .scale
+        .value;
+    expect(scale(), 1);
+    await t.pumpWidget(view(3));
+    await t.pump(const Duration(milliseconds: 88));
+    expect(scale(), greaterThan(1));
+    await t.pumpAndSettle();
+    await t.pumpWidget(view(3));
+    await t.pump(const Duration(milliseconds: 88));
+    expect(scale(), 1);
+    await t.pumpWidget(view(4, reduced: true));
+    await t.pump(const Duration(milliseconds: 88));
+    expect(scale(), 1);
+  });
   for (final width in [390, 768, 1105, 1440]) {
     for (final lang in ['en', 'ar']) {
       for (final theme in ['light', 'dark']) {
@@ -324,13 +392,6 @@ void main() {
                 theme == 'light' &&
                 lang == 'en') {
               await capture('teacher-mobile');
-              if (const bool.fromEnvironment('CAPTURE')) {
-                s.update(() => s.solidGlass = true);
-                await t.pumpAndSettle();
-                await capture('teacher-opaque');
-                s.update(() => s.solidGlass = false);
-                await t.pumpAndSettle();
-              }
               final list = Scrollable.of(
                 t.element(find.byKey(const ValueKey('square-assign'))),
               ).position;
@@ -341,7 +402,7 @@ void main() {
               await t.pumpAndSettle();
             }
             expect(find.byType(Drawer), findsNothing);
-            await t.tap(find.byIcon(CupertinoIcons.line_horizontal_3));
+            await t.tap(find.byIcon(PhosphorIconsBold.list));
             await t.pumpAndSettle();
             expect(s.workspaceKey.currentState!.isDrawerOpen, isTrue);
             final navBox = t.getRect(find.byType(Drawer));
@@ -355,7 +416,7 @@ void main() {
                 theme == 'light') {
               await capture('navigation');
             }
-            await t.tap(find.byIcon(CupertinoIcons.xmark));
+            await t.tap(find.byIcon(PhosphorIconsBold.x));
             await t.pumpAndSettle();
             await t.tap(find.byKey(const ValueKey('show-alerts')));
             await t.pumpAndSettle();
@@ -371,7 +432,7 @@ void main() {
                 theme == 'dark') {
               await capture('updates');
             }
-            await t.tap(find.byIcon(CupertinoIcons.xmark));
+            await t.tap(find.byIcon(PhosphorIconsBold.x));
             await t.pumpAndSettle();
             if (width == 390 && role == 'admin' && theme == 'light') {
               for (final left in [true, false]) {
@@ -386,7 +447,7 @@ void main() {
                       : s.workspaceKey.currentState!.isEndDrawerOpen,
                   isTrue,
                 );
-                await t.tap(find.byIcon(CupertinoIcons.xmark));
+                await t.tap(find.byIcon(PhosphorIconsBold.x));
                 await t.pumpAndSettle();
               }
             }
@@ -476,7 +537,7 @@ void main() {
       }
     }
   }
-  testWidgets('Full motion, press, scroll reveal and glass clearance', (
+  testWidgets('Full motion, press, scroll reveal and fixed pill clearance', (
     t,
   ) async {
     t.view.devicePixelRatio = 1;
@@ -516,8 +577,31 @@ void main() {
     expect(rect.bottom, lessThanOrEqualTo(844 - 24));
     expect(
       find.descendant(of: badge, matching: find.byType(BackdropFilter)),
-      findsOneWidget,
+      findsNothing,
     );
+    AnimatedContainer frame(Finder parent) => t.widget<AnimatedContainer>(
+      find
+          .descendant(of: parent, matching: find.byType(AnimatedContainer))
+          .first,
+    );
+    Offset shadow(Finder parent) =>
+        (frame(parent).decoration as BoxDecoration).boxShadow!.single.offset;
+    for (final feature in s.cards) {
+      final tile = find.byKey(ValueKey('square-$feature'));
+      final surface = frame(tile);
+      final fill = surface.decoration as BoxDecoration;
+      expect(fill.gradient, isNull);
+      expect(fill.color!.a, 1);
+      expect(fill.boxShadow!.single.blurRadius, 0);
+      expect(shadow(tile), const Offset(3, 4));
+      final face = surface.foregroundDecoration as BoxDecoration;
+      expect((face.border as Border).top.width, 2);
+      expect(
+        find.descendant(of: tile, matching: find.byType(FeatureGlyph)),
+        findsOneWidget,
+      );
+    }
+    expect(shadow(badge), const Offset(3, 4));
     final press = find
         .descendant(of: card, matching: find.byType(AnimatedScale))
         .first;
@@ -525,6 +609,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 135));
     await t.pump(const Duration(milliseconds: 130));
     expect(t.widget<AnimatedScale>(press).scale, .96);
+    expect(shadow(card), const Offset(1, 1));
     expect(
       t
           .widget<AnimatedRotation>(
@@ -555,12 +640,12 @@ void main() {
     expect(opacity('recent'), 1);
     expect(
       find.descendant(of: card, matching: find.byType(BackdropFilter)),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.descendant(
         of: badge,
-        matching: find.byIcon(CupertinoIcons.gear_alt),
+        matching: find.byIcon(PhosphorIconsBold.gearSix),
       ),
       findsOneWidget,
     );
@@ -593,17 +678,7 @@ void main() {
     expect(s.page, 'home');
     expect(Scrollable.of(t.element(card)).position.pixels, greaterThan(0));
     expect(opacity('recent'), 1);
-    final restored = Scrollable.of(t.element(card)).position;
-    s.update(() => s.solidGlass = true);
-    await t.pumpAndSettle();
-    expect(
-      t
-          .widgetList<BackdropFilter>(find.byType(BackdropFilter))
-          .every((f) => !f.enabled),
-      isTrue,
-    );
-    expect(Scrollable.of(t.element(card)).position, same(restored));
-    expect(opacity('recent'), 1);
+    expect(find.byType(BackdropFilter), findsNothing);
     await t.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('Phone large text with software keyboard and focused composer', (
