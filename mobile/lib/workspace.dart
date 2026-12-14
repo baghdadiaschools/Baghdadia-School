@@ -730,9 +730,12 @@ extension Workspace on SchoolState {
             style: Ui.strong.copyWith(color: ctx.colors.primary),
             textAlign: large ? TextAlign.start : TextAlign.center,
           ),
-          Text(
-            tr('Welcome back', 'مرحباً بعودتك'),
-            style: Ui.heading.copyWith(fontSize: 28),
+          Semantics(
+            header: true,
+            child: Text(
+              tr('Welcome back', 'مرحباً بعودتك'),
+              style: Ui.heading.copyWith(fontSize: 28),
+            ),
           ),
           Text(
             tr(
@@ -809,13 +812,20 @@ extension Workspace on SchoolState {
           ],
           if (busy) const LinearProgressIndicator(),
           if (problem.isNotEmpty)
-            Text(problem, style: TextStyle(color: ctx.colors.error)),
+            Semantics(
+              liveRegion: true,
+              child: Text(problem, style: TextStyle(color: ctx.colors.error)),
+            ),
           Magnetic(
             child: TextButton.icon(
               onPressed: () => update(() => loginArabic = !loginArabic),
               icon: const Icon(PhosphorIconsBold.translate),
               label: Text(ar ? 'English' : 'العربية'),
             ),
+          ),
+          TextButton(
+            onPressed: () => privacy(ctx),
+            child: Text(label('privacy')),
           ),
         ]),
         padding: large ? 36 : 24,
@@ -989,9 +999,12 @@ extension Preferences on SchoolState {
                         if (problem.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.all(12),
-                            child: Text(
-                              problem,
-                              style: TextStyle(color: ctx.colors.error),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                problem,
+                                style: TextStyle(color: ctx.colors.error),
+                              ),
                             ),
                           ),
                         ...preferences(ctx),
@@ -1116,6 +1129,7 @@ extension Preferences on SchoolState {
           Panel(
             padding: 16,
             stackOf([
+              ...securityRows(ctx),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 title: Text(tr('Help & about', 'المساعدة وحول التطبيق')),

@@ -1,5 +1,7 @@
 # Al-Baghdadia Schools Group · مجموعة مدارس البغدادية
 
+[Security, deployment safeguards and mobile release instructions](SECURITY.md) · [Verification report](RELEASE-CHECKS.md)
+
 Flutter for Android and iOS with tablet layouts. The Node API stores school records, sessions, audit history and private files in PostgreSQL. Only administrators create accounts. The AI card is disabled.
 
 [Administrator guide](ADMIN.md) · [Verification](VERIFICATION.md) · [Branding and audio](mobile/README.md) · [Migration](server/001.sql) · [Environment](server/.env.example)
@@ -49,7 +51,7 @@ chmod 600 .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Privately put that random value in PEPPER. Set NODE_ENV=production and DATABASE_URL to your PostgreSQL URI, for example `postgresql://baghdadia:URL_ENCODED_PASSWORD@127.0.0.1:5432/baghdadia`. Configure verified TLS to a remote database. Back up the pepper securely. Changing it breaks existing credential lookups, device proofs and sessions. SCHOOL_TZ defaults to Asia/Baghdad.
+Privately put that random value in PEPPER. Set NODE_ENV=production and DATABASE_URL to your PostgreSQL URI, for example `postgresql://DB_USER:DB_PASS@127.0.0.1:5432/baghdadia`. Configure verified TLS to a remote database. Back up the pepper securely. Changing it breaks existing credential lookups, device proofs and sessions. SCHOOL_TZ defaults to Asia/Baghdad.
 
 With the service stopped, run migration and bootstrap once from a private interactive terminal. Substitute the real administrator name and text ID.
 

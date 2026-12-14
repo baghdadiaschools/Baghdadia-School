@@ -1,0 +1,9 @@
+name = "baghdadia-edge"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = false
+preview_urls = false
+[observability]
+enabled = false
+# Add a custom domain and set PUBLIC_ORIGIN before deployment.
+# Set ORIGIN_SECRET via wrangler secret put, never in this file.

@@ -114,6 +114,21 @@ const labels = <String, List<String>>{
     "Session ended. Sign in again.",
     "انتهت الجلسة. سجّل الدخول مجدداً.",
   ],
+  'otpInvalid': [
+    'Invalid or used code. Wait for a new code and try again.',
+    'الرمز غير صالح أو مستخدم. انتظر رمزاً جديداً وحاول مجدداً.',
+  ],
+  'otpRequired': ['Enter the authenticator code', 'أدخل رمز تطبيق المصادقة'],
+  'quota': [
+    'Daily limit reached. Try again after midnight UTC.',
+    'بلغت الحد اليومي. حاول بعد منتصف الليل بالتوقيت العالمي.',
+  ],
+  'maintenance': [
+    'School service is in read-only mode. Try again later.',
+    'خدمة المدرسة للقراءة فقط حالياً. أعد المحاولة لاحقاً.',
+  ],
+  'privacy': ['Privacy', 'الخصوصية'],
+  'export': ['Download my data', 'تنزيل بياناتي'],
   'credentials': [
     "Invalid login code or inactive account",
     "رمز غير صالح أو حساب غير نشط",

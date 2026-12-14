@@ -288,6 +288,7 @@ extension Forms on SchoolState {
         title: Text(f['name']),
         trailing: Magnetic(
           child: IconButton(
+            tooltip: tr('Remove attachment', 'إزالة المرفق'),
             icon: const Icon(PhosphorIconsBold.x),
             onPressed: () => update(() => draft['files'].remove(f)),
           ),
@@ -704,6 +705,7 @@ extension Forms on SchoolState {
             onTap: () => update(() => draft = {...a}),
             trailing: Magnetic(
               child: IconButton(
+                tooltip: label('remove'),
                 icon: const Icon(PhosphorIconsBold.trash),
                 onPressed: () => run(() async {
                   if (await confirm(ctx, 'remove', catalogText(a))) {

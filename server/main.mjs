@@ -1,4 +1,6 @@
 import express from "express";
+import { guard, event, safeFile, throttle, timeouts } from "./guard.mjs";
+import { enroll, verifyFactor } from "./factor.mjs";
 import helmet from "helmet";
 import pg from "pg";
 import { parse } from "csv-parse/sync";
@@ -10,15 +12,59 @@ const { DATABASE_URL, PEPPER, SCHOOL_TZ = "Asia/Baghdad" } = process.env;
 if (!DATABASE_URL || !PEPPER || PEPPER.length < 32)
   throw Error("Configure DATABASE_URL and PEPPER");
 pg.types.setTypeParser(1082, (x) => x);
-export const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 8 });
+function connect(connectionString, max) {
+  const tls = process.env.DB_TLS === "verify-full";
+  if (
+    tls &&
+    [...new URL(connectionString).searchParams.keys()].some((k) =>
+      /^ssl/i.test(k),
+    )
+  )
+    throw Error("Configure TLS in DB_TLS only");
+  return new pg.Pool({
+    connectionString,
+    max,
+    connectionTimeoutMillis: 5000,
+    idle_in_transaction_session_timeout: 20000,
+    statement_timeout: 15000,
+    ...(tls
+      ? {
+          ssl: {
+            rejectUnauthorized: true,
+            ...(process.env.DB_CA_FILE
+              ? { ca: readFileSync(process.env.DB_CA_FILE) }
+              : {}),
+          },
+        }
+      : {}),
+  });
+}
+export const pool = connect(
+  DATABASE_URL,
+  process.env.RUNTIME_DATABASE_URL ? 2 : 8,
+);
+export const runtime = process.env.RUNTIME_DATABASE_URL
+  ? connect(process.env.RUNTIME_DATABASE_URL, 8)
+  : pool;
+if (runtime !== pool)
+  runtime.on("error", () => event("runtime_database_error"));
+const dailyLimit = Number(process.env.USER_REQUESTS_PER_DAY || 30000);
+const uploadLimit = Number(process.env.USER_UPLOAD_MIB_PER_DAY || 60) * 1048576;
+if (![dailyLimit, uploadLimit].every((n) => Number.isSafeInteger(n) && n >= 0))
+  throw Error("Invalid usage caps");
 export const app = express();
 if (process.env.TRUST_LOCAL_PROXY === "1") app.set("trust proxy", "loopback");
 pool.on("error", () => console.error("Database connection lost"));
 app.use(
   helmet({
+    frameguard: { action: "deny" },
+    referrerPolicy: { policy: "no-referrer" },
     contentSecurityPolicy: {
       directives: {
         "script-src": ["'self'", "'wasm-unsafe-eval'"],
+        "frame-ancestors": ["'none'"],
+        "form-action": ["'self'"],
+        "object-src": ["'none'"],
         "worker-src": ["'self'", "blob:"],
         "connect-src": ["'self'", "blob:", "https://fonts.gstatic.com"],
         "media-src": ["'self'", "blob:"],
@@ -28,9 +74,26 @@ app.use(
       },
     },
   }),
-  express.json({ limit: "15mb", inflate: false }),
+  guard,
 );
 const digest = (x) => createHmac("sha256", PEPPER).update(x).digest("hex");
+// Reject large bodies before buffering them. Re-authorize in the transaction.
+app.locals.uploadAllowed = async (req, action) => {
+  return (
+    (
+      await runtime.query(
+        `select 1 from accounts a join sessions s on a.id=s.uid
+    where s.token=$1 and s.proof=$2 and s.expires>now() and a.active and not a.deleted
+    and (a.role='admin' or (a.role='teacher' and $3='post'))`,
+        [
+          digest("session" + req.get("Authorization")),
+          digest("device" + req.get("X-Device")),
+          action,
+        ],
+      )
+    ).rowCount > 0
+  );
+};
 const random = () => randomBytes(32).toString("hex");
 // Salted scrypt verifier for the sample school only. No guest login creates
 // an account, device or session in the live school's tables.
@@ -53,7 +116,9 @@ function allow(ok) {
   check(ok, "forbidden", 403);
 }
 function str(x, max = 150) {
-  check(typeof x === "string" && x.trim() && x.length <= max);
+  check(
+    typeof x === "string" && x.trim() && x.length <= max && !x.includes("\0"),
+  );
   return x.trim();
 }
 function date(x) {
@@ -65,19 +130,26 @@ function date(x) {
   );
   return x;
 }
+let hashing = 0;
 async function hash(code, salt = random()) {
-  return (
-    salt +
-    ":" +
-    (
-      await promisify(scrypt)(code, salt, 64, {
-        N: 32768,
-        r: 8,
-        p: 3,
-        maxmem: 67108864,
-      })
-    ).toString("hex")
-  );
+  check(hashing < 4, "limit", 429);
+  hashing++;
+  try {
+    return (
+      salt +
+      ":" +
+      (
+        await promisify(scrypt)(code, salt, 64, {
+          N: 32768,
+          r: 8,
+          p: 3,
+          maxmem: 67108864,
+        })
+      ).toString("hex")
+    );
+  } finally {
+    hashing--;
+  }
 }
 async function issue(custom) {
   const code = custom || randomBytes(15).toString("base64url");
@@ -99,7 +171,7 @@ export async function migrate() {
     );
     const script = (n) =>
       readFileSync(new URL(`00${n}.sql`, import.meta.url), "utf8");
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4]) {
       const applied = await db.query(
         "select 1 from migrations where version=$1",
         [version],
@@ -168,7 +240,12 @@ function timetable(csv, month, subjects, teachers) {
   } catch {
     check(false, "csv");
   }
-  check(data.shift()?.join(",") === template && data.length > 0, "csv");
+  check(
+    data.shift()?.join(",") === template &&
+      data.length > 0 &&
+      data.length <= 217,
+    "csv",
+  );
   const used = new Set(),
     errors = [],
     rows = [];
@@ -211,18 +288,21 @@ app.post("/api/:action", async (req, res) => {
     b = req.body || {},
     device = req.get("X-Device") || "",
     token = digest("session" + (req.get("Authorization") || ""));
+  check(typeof b === "object" && !Array.isArray(b));
   if (action === "login") {
-    const r = await pool.query(
+    const r = await runtime.query(
       "insert into attempts values($1,1,now()+interval '5 minutes') on conflict(key) do update set n=case when attempts.until_at<now() then 1 else attempts.n+1 end,until_at=case when attempts.until_at<now() then excluded.until_at else attempts.until_at end returning n",
-      [digest(req.ip)],
+      [digest(req.clientAddress)],
     );
     check(r.rows[0].n <= 25, "limit", 429);
   }
-  const db = await pool.connect();
+  const db = await runtime.connect();
   const q = async (sql, ...args) => (await db.query(sql, args)).rows;
   const one = async (...a) => (await q(...a))[0];
   try {
     await q("begin");
+    if (process.env.USE_RUNTIME_ROLE === "1")
+      await q("set local role baghdadia_runtime");
     await q("set local lock_timeout='8s'");
     check(/^[a-f0-9]{64}$/.test(device), "session", 401);
     const proof = digest("device" + device);
@@ -230,7 +310,7 @@ app.post("/api/:action", async (req, res) => {
       if (action === "login") {
         const code = str(b.code, 100);
         const u = await one(
-          "select id,hash from accounts where lookup=$1 and active and not deleted for update",
+          "select id,role,hash from accounts where lookup=$1 and active and not deleted for update",
           digest("code" + code),
         );
         const verifier = u?.hash ?? (guestEnabled ? guestVerifier : null);
@@ -241,9 +321,19 @@ app.post("/api/:action", async (req, res) => {
           "credentials",
           401,
         );
+        if (u?.role === "admin") {
+          const factor = await one(
+            "select * from second_factors where uid=$1 and pending_session is null for update",
+            u.id,
+          );
+          if (factor) {
+            check(b.otp, "otpRequired", 401);
+            await verifyFactor(q, factor, b.otp, check);
+          }
+        }
         await q(
           "update attempts set n=greatest(n-1,0) where key=$1",
-          digest(req.ip),
+          digest(req.clientAddress),
         );
         if (!u) {
           const session = "guest_" + random();
@@ -317,6 +407,7 @@ app.post("/api/:action", async (req, res) => {
           view,
         );
         check(me, "session", 401);
+        check(throttle("preview:" + token, 100), "limit", 429);
         if (action === "logout") {
           await q("delete from guest_sessions where token=$1", token);
           return {};
@@ -346,11 +437,38 @@ app.post("/api/:action", async (req, res) => {
            from accounts a join devices d on d.uid=a.id
            join sessions s on s.uid=d.uid and s.proof=d.proof
           where s.token=$1 and s.proof=$2 and active and not deleted and expires>now()
-          for share of a,d,s`,
+          for ${["prefs", "mfaStart", "mfaEnable", "mfaDisable"].includes(action) ? "update" : "share"} of a,d,s`,
           token,
           proof,
         );
         check(me, "session", 401);
+        await q(
+          "select set_config('school.uid',$1,true),set_config('school.role',$2,true)",
+          String(me.id),
+          me.role,
+        );
+        if (action !== "logout") {
+          check(throttle("user:" + me.id, 180), "limit", 429);
+          if (
+            [
+              "post",
+              "publish",
+              "preview",
+              "history",
+              "file",
+              "account",
+              "reissue",
+              "export",
+            ].includes(action)
+          )
+            check(throttle("heavyUser:" + me.id, 45), "limit", 429);
+          const used = await one(
+            `insert into usage_daily(uid,day,requests) values($1,(now() at time zone 'UTC')::date,1)
+            on conflict(uid,day) do update set requests=usage_daily.requests+1 returning requests`,
+            me.id,
+          );
+          check(used.requests <= dailyLimit, "quota", 429);
+        }
       }
       const { id: uid, role, section_id: sec } = me,
         admin = role === "admin",
@@ -364,6 +482,75 @@ app.post("/api/:action", async (req, res) => {
           String(target),
           detail,
         );
+      if (action === "export") {
+        check(throttle("export:" + uid, 2), "limit", 429);
+        await audit(uid);
+        return {
+          profile: me,
+          grades: await q(
+            "select subject_id,term_id,name,score,maximum,day,feedback from grades where student_id=$1",
+            uid,
+          ),
+          attendance: await q(
+            "select day,status,section_id from attendance where student_id=$1",
+            uid,
+          ),
+          messages: await q(
+            "select body,created from messages where sender=$1 order by id",
+            uid,
+          ),
+          publications: await q(
+            "select title,body,created,due from posts where author=$1",
+            uid,
+          ),
+        };
+      }
+      if (["mfaStart", "mfaEnable", "mfaDisable"].includes(action)) {
+        allow(admin);
+        check(throttle("factor:" + uid, 8), "limit", 429);
+        const factor = await one(
+          "select * from second_factors where uid=$1 for update",
+          uid,
+        );
+        if (action !== "mfaEnable") {
+          const { hash: stored } = await one(
+            "select hash from accounts where id=$1",
+            uid,
+          );
+          check(
+            timingSafeEqual(
+              Buffer.from(stored),
+              Buffer.from(await hash(str(b.code, 100), stored.split(":")[0])),
+            ),
+            "credentials",
+            401,
+          );
+        }
+        if (action === "mfaStart") {
+          allow(!factor || factor.pending_session);
+          const { encrypted, uri } = enroll(uid);
+          await q(
+            `insert into second_factors(uid,encrypted,pending_session,expires) values($1,$2,$3,now()+interval '10 minutes')
+            on conflict(uid) do update set encrypted=$2,pending_session=$3,expires=excluded.expires`,
+            uid,
+            encrypted,
+            token,
+          );
+          await audit(uid);
+          return { uri };
+        }
+        if (action === "mfaEnable")
+          allow(
+            factor?.pending_session === token && factor.expires > new Date(),
+          );
+        else allow(factor && factor.pending_session === null);
+        await verifyFactor(q, factor, b.otp, check);
+        if (action === "mfaDisable")
+          await q("delete from second_factors where uid=$1", uid);
+        await q("delete from sessions where uid=$1 and token<>$2", uid, token);
+        await audit(uid);
+        return {};
+      }
       const assigned = (section, subject = null) =>
         one(
           "select from assignments where teacher_id=$1 and section_id=$2 and ($3::int is null or subject_id=$3)",
@@ -390,6 +577,7 @@ app.post("/api/:action", async (req, res) => {
         if (!b.files) return;
         check(Array.isArray(b.files) && b.files.length <= 3);
         for (const f of b.files) {
+          check(f && typeof f === "object", "file");
           const name = str(f.name),
             ext = name.split(".").pop().toLowerCase(),
             sig = new Map([
@@ -405,8 +593,19 @@ app.post("/api/:action", async (req, res) => {
           const data = Buffer.from(f.data, "base64");
           check(
             data.length <= 3145728 &&
-              data.subarray(0, sig.length / 2).toString("hex") === sig,
+              data.subarray(0, sig.length / 2).toString("hex") === sig &&
+              safeFile(name, data, f.data, ext),
             "file",
+          );
+          check(
+            await one(
+              "update usage_daily set upload_bytes=upload_bytes+$2 where uid=$1 and day=(now() at time zone 'UTC')::date and upload_bytes+$2<=$3 returning uid",
+              uid,
+              data.length,
+              uploadLimit,
+            ),
+            "quota",
+            429,
           );
           await q(
             "insert into files(post_id,schedule_id,name,data) values($1,$2,$3,$4)",
@@ -482,6 +681,11 @@ app.post("/api/:action", async (req, res) => {
             ...(key === "assignments" && !admin ? [uid] : []),
           );
         if (admin) {
+          if (!guest)
+            me.mfa = !!(await one(
+              "select 1 from second_factors where uid=$1 and pending_session is null",
+              uid,
+            ));
           // Only the active student roster contributes to today's coverage.
           state.coverage = await one(
             `select count(h.student_id)::int as recorded,
@@ -764,7 +968,10 @@ app.post("/api/:action", async (req, res) => {
                 "insert into grades(name,score,maximum,day,feedback,editor,student_id,section_id,subject_id,term_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *",
                 ...vals,
               );
-          await audit(result.id, { old, result });
+          await audit(result.id, {
+            previousEditor: old?.editor,
+            day: result.day,
+          });
           return {};
         }
         const old = await one(
@@ -806,7 +1013,7 @@ app.post("/api/:action", async (req, res) => {
               str(b.name),
             );
         } else {
-          check(Object.hasOwn(catalogs, k));
+          check(typeof k === "string" && Object.hasOwn(catalogs, k));
           const cols = [...catalogs[k]];
           if (action === "remove")
             await q("delete from " + k + " where id=$1", b.id);
@@ -933,7 +1140,7 @@ app.post("/api/:action", async (req, res) => {
         } else if (action === "delete") {
           check(b.confirm === true);
           await q(
-            "update accounts set deleted=true,active=false,lookup=null,hash=null where id=$1",
+            "update accounts set deleted=true,active=false,lookup=null,hash=null,prefs='{}' where id=$1",
             a.id,
           );
           await q("delete from assignments where teacher_id=$1", a.id);
@@ -943,6 +1150,8 @@ app.post("/api/:action", async (req, res) => {
             action === "activate",
             a.id,
           );
+        if (action === "delete" || (action === "account" && a.role !== b.role))
+          await q("delete from second_factors where uid=$1", a.id);
         if (["delete", "reset", "reissue"].includes(action))
           await q("delete from devices where uid=$1", a.id);
         else if (action !== "activate")
@@ -1011,6 +1220,17 @@ app.post("/api/:action", async (req, res) => {
     }
     const result = await run();
     await q("commit");
+    if (
+      [
+        "mfaEnable",
+        "mfaDisable",
+        "reissue",
+        "reset",
+        "delete",
+        "disable",
+      ].includes(action)
+    )
+      event(action);
     res.json(result);
   } catch (e) {
     await q("rollback");
@@ -1030,7 +1250,19 @@ app.use((e, req, res, next) => {
       : e.status === 400 || e.code?.startsWith("22")
         ? "invalid"
         : "server");
-  if (key === "server") console.error("Request failed", e.code || e.name);
+  if (
+    [
+      "server",
+      "credentials",
+      "otpInvalid",
+      "limit",
+      "quota",
+      "forbidden",
+    ].includes(key)
+  )
+    event(key);
+  if (e.status === 429)
+    res.set("Retry-After", key === "limit" ? "300" : "86400");
   res.status(e.status || (key === "server" ? 500 : 400)).json({ error: key });
 });
 if (
@@ -1039,9 +1271,11 @@ if (
 ) {
   const [cmd, name, id] = process.argv.slice(2);
   if (cmd === "serve")
-    app.listen(
-      Number(process.env.PORT || 4100),
-      process.env.HOST || "127.0.0.1",
+    timeouts(
+      app.listen(
+        Number(process.env.PORT || 4100),
+        process.env.HOST || "127.0.0.1",
+      ),
     );
   else {
     if (cmd === "migrate") await migrate();

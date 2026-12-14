@@ -30,7 +30,9 @@ android {
         versionName = flutter.versionName
     }
 
-    val signingFile = rootProject.file("key.properties")
+    val signingFile = rootProject.file(
+        System.getenv("BAGHDADIA_SIGNING_FILE") ?: "key.properties"
+    )
     if (signingFile.exists()) {
         val props = Properties().apply { signingFile.inputStream().use { load(it) } }
         signingConfigs.create("schoolRelease") {

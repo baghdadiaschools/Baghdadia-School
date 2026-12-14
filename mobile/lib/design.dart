@@ -84,6 +84,7 @@ ThemeData design(Brightness brightness) {
   );
   return ThemeData(
     colorScheme: scheme,
+    focusColor: primary.withValues(alpha: .22),
     fontFamily: 'Nunito',
     fontFamilyFallback: const ['Tajawal'],
     scaffoldBackgroundColor: dark ? navy : snow,
@@ -136,7 +137,7 @@ ThemeData design(Brightness brightness) {
       fillColor: surface,
       border: edge(border),
       enabledBorder: edge(sub, 1.5),
-      focusedBorder: edge(primary, 2),
+      focusedBorder: edge(primary, 3),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       hintStyle: TextStyle(color: sub),
       labelStyle: TextStyle(

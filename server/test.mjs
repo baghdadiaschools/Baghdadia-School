@@ -1,5 +1,18 @@
 import EmbeddedPostgres from "embedded-postgres";
 import assert from "node:assert/strict";
+import { URI } from "otpauth";
+for (const key of [
+  "RUNTIME_DATABASE_URL",
+  "USE_RUNTIME_ROLE",
+  "DB_TLS",
+  "RENDER",
+  "PUBLIC_ORIGIN",
+  "ORIGIN_SECRET",
+  "READ_ONLY",
+  "USER_UPLOAD_MIB_PER_DAY",
+  "USER_REQUESTS_PER_DAY",
+])
+  delete process.env[key];
 import { createHmac, randomBytes, scryptSync } from "node:crypto";
 import QR from "qrcode";
 import jsQR from "jsqr";
@@ -72,12 +85,40 @@ try {
     await migrate();
     assert.equal((await client(device, token)("state")).me.id, -1);
     await pool.query(
-      "delete from devices where uid=-1;delete from accounts where id=-1",
+      "delete from usage_daily where uid=-1;delete from devices where uid=-1;delete from accounts where id=-1",
     );
     console.log("PASS version 1 upgrade preserves signed-in devices");
   }
   await migrate();
   await migrate();
+  await pool.query(readFileSync("runtime-role.sql", "utf8"));
+  process.env.USE_RUNTIME_ROLE = "1";
+  const local = "http://127.0.0.1:" + server.address().port;
+  const headers = { "content-type": "application/json" };
+  const request = (data, extra = {}) =>
+    fetch(local + "/api/login", {
+      method: "POST",
+      headers: { ...headers, ...extra },
+      body: JSON.stringify(data),
+    });
+  assert.equal(
+    (await request({}, { origin: "https://invalid.example" })).status,
+    403,
+  );
+  assert.equal(
+    (await request({}, { "content-type": "text/plain" })).status,
+    415,
+  );
+  const big = await request({ junk: "a".repeat(4200) });
+  assert.equal(big.status, 413);
+  assert.equal(big.headers.get("cache-control"), "no-store");
+  assert.equal(big.headers.get("x-frame-options"), "DENY");
+  assert.match(
+    big.headers.get("content-security-policy"),
+    /frame-ancestors 'none'/,
+  );
+  assert.match(big.headers.get("permissions-policy"), /camera=\(self\)/);
+  console.log("PASS request boundaries and headers");
   function client(device = secret(), session = "") {
     const call = async (action, body = {}, error, view) => {
       const r = await fetch(
@@ -105,9 +146,11 @@ try {
     s = client(),
     s2 = client(),
     x = client();
+  let adminCode;
   if (process.argv.includes("--web")) {
     const { prepareWebsite } = await import("./host.mjs");
     const initial = secret();
+    adminCode = initial;
     process.env.INITIAL_ADMIN_CODE = initial;
     await prepareWebsite();
     assert.equal(process.env.INITIAL_ADMIN_CODE, undefined);
@@ -115,6 +158,23 @@ try {
     assert.equal((await (await fetch(url + "/healthz")).json()).ready, true);
     const page = await (await fetch(url)).text();
     assert.ok(page.includes("flutter_bootstrap.js") && !page.includes(initial));
+    assert.ok(
+      page.includes('rel="apple-touch-icon"') &&
+        page.includes('rel="manifest"'),
+    );
+    const manifest = await (await fetch(url + "/manifest.webmanifest")).json();
+    assert.equal(manifest.display, "standalone");
+    assert.equal(manifest.start_url, "/");
+    for (const icon of [
+      ...manifest.icons,
+      { src: "apple-touch-icon.png", sizes: "180x180" },
+    ]) {
+      const image = await fetch(url + "/" + icon.src);
+      const { width, height } = PNG.sync.read(
+        Buffer.from(await image.arrayBuffer()),
+      );
+      assert.equal(`${width}x${height}`, icon.sizes);
+    }
     for (const path of [
       "/main.dart.js",
       "/assets/assets/intro.mp4",
@@ -136,7 +196,10 @@ try {
     console.log(
       "PASS release website, DB health, private file isolation and initial admin login",
     );
-  } else await a("login", { code: await bootstrap("Principal", "001") });
+  } else {
+    adminCode = await bootstrap("Principal", "001");
+    await a("login", { code: adminCode });
+  }
   await a("disable", { id: 1 }, "last");
   const demo = client(),
     anotherDemo = client();
@@ -295,6 +358,25 @@ try {
     due: day,
   };
   await t("post", { ...homework, section_id: other }, "forbidden");
+  await s2("post", homework, "forbidden");
+  await t("state");
+  await x("state");
+  await pool.query(
+    "update usage_daily set upload_bytes=62914560 where uid=$1",
+    [tom.id],
+  );
+  await t("post", homework, "quota");
+  await pool.query("update usage_daily set upload_bytes=0 where uid=$1", [
+    tom.id,
+  ]);
+  await pool.query("update usage_daily set requests=30000 where uid=$1", [
+    outsider.id,
+  ]);
+  await x("state", {}, "quota");
+  await pool.query("update usage_daily set requests=0 where uid=$1", [
+    outsider.id,
+  ]);
+  console.log("PASS API and upload quota boundaries");
   await t(
     "post",
     { ...homework, files: [{ name: "x.png", data: "YQ==" }] },
@@ -424,6 +506,32 @@ try {
     "PASS admin-only attendance coverage and restricted activity fields",
   );
   await s("login", { code: kid.code });
+  const exported = await s("export", { id: outsider.id });
+  assert.equal(exported.profile.id, kid.id);
+  assert.equal(exported.grades.length, 1);
+  assert(!("hash" in exported.profile));
+  const limited = await pool.connect();
+  try {
+    await limited.query("begin; set local role baghdadia_runtime");
+    assert.equal((await limited.query("select * from messages")).rowCount, 0);
+    await limited.query(
+      "select set_config('school.uid',$1,true),set_config('school.role','student',true)",
+      [String(outsider.id)],
+    );
+    assert.equal((await limited.query("select * from grades")).rowCount, 0);
+    await assert.rejects(limited.query("select detail from audit"), {
+      code: "42501",
+    });
+  } finally {
+    await limited.query("rollback");
+    limited.release();
+  }
+  await s("mfaStart", { code: kid.code }, "forbidden");
+  process.env.READ_ONLY = "1";
+  await a("disable", { id: kid.id }, "maintenance");
+  await s("state");
+  delete process.env.READ_ONLY;
+  console.log("PASS own export, RLS, restricted grants, maintenance mode");
   await a("disable", { id: kid.id });
   await s("state", {}, "session");
   await s2("state", {}, "session");
@@ -446,6 +554,44 @@ try {
   await t("login", { code: tom.code }, "credentials");
   await t("login", { code: changed.code });
   assert.equal((await a("history", history)).records.length, 1);
+  const second = client();
+  await second("login", { code: adminCode });
+  await a("mfaStart", { code: secret() }, "credentials");
+  const { uri } = await a("mfaStart", { code: adminCode });
+  const otp = URI.parse(uri);
+  const nextStep = () => otp.generate({ timestamp: Date.now() + 30000 });
+  const past = otp.generate({ timestamp: Date.now() - 30000 });
+  await second("mfaEnable", { otp: past }, "forbidden");
+  await a("mfaEnable", { otp: past });
+  await second("state", {}, "session");
+  assert.equal((await a("state")).me.mfa, true);
+  await second("login", { code: adminCode }, "otpRequired");
+  await second("login", { code: adminCode, otp: past }, "otpInvalid");
+  await second("login", { code: adminCode, otp: otp.generate() });
+  await second("mfaDisable", { code: adminCode, otp: nextStep() });
+  assert.equal((await second("state")).me.mfa, false);
+  console.log(
+    "PASS admin TOTP enrollment, revocation, replay rejection, sign-in, disable",
+  );
+  const { reserve } = await import("./budget.mjs");
+  const caps = {
+    PAID_ENABLED: "1",
+    DAILY_CENTS: 100,
+    MONTHLY_CENTS: 100,
+    USER_DAILY_CENTS: 100,
+  };
+  assert.equal(await reserve(pool, 1, secret(), 1, {}), false);
+  const id = secret();
+  const results = await Promise.all(
+    [id, id].map((op) => reserve(pool, 1, op, 50, caps)),
+  );
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(await reserve(pool, 1, secret(), 50, caps), true);
+  assert.equal(await reserve(pool, 1, secret(), 1, caps), false);
+  assert.equal((await pool.query("select * from budget_alerts")).rowCount, 6);
+  console.log(
+    "PASS spending caps, concurrent duplicate, default off, alert thresholds",
+  );
   await pool.query("update attempts set n=25");
   await t("login", { code: changed.code }, "limit");
   console.log("PASS moderation, replacement, rate limits, record retention");

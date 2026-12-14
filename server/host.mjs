@@ -1,4 +1,5 @@
-import { app, migrate, pool, bootstrap } from "./main.mjs";
+import { app, migrate, pool, bootstrap, runtime } from "./main.mjs";
+import { event, timeouts } from "./guard.mjs";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createRequire } from "node:module";
@@ -15,10 +16,17 @@ export async function prepareWebsite() {
     await bootstrap("إدارة المدرسة", "00001", code);
   }
   delete process.env.INITIAL_ADMIN_CODE;
+  if (runtime !== pool) {
+    const status = await runtime.query(
+      "select row_security_active('public.messages') protected, has_table_privilege('public.accounts','select') readable",
+    );
+    if (!status.rows[0].protected || !status.rows[0].readable)
+      throw Error("Invalid database runtime permissions");
+  }
   if (process.env.RENDER === "true") app.set("trust proxy", 1);
   app.get("/healthz", async (_req, res) => {
     const { rowCount } = await pool.query(
-      "select 1 from migrations where version=3",
+      "select 1 from migrations where version=4",
     );
     res
       .status(rowCount ? 200 : 503)
@@ -36,12 +44,53 @@ export async function prepareWebsite() {
         index: "index.html",
         etag: true,
         maxAge: 0,
+        setHeaders(res, path) {
+          res.set(
+            "Cache-Control",
+            /\.(?:mp4|woff2?|ttf|otf|png|wasm|wav)$/i.test(path)
+              ? "public, max-age=300, s-maxage=3600"
+              : "no-cache",
+          );
+        },
         dotfiles: "deny",
       },
     ),
   );
+  app.use((_err, req, res, next) => {
+    event("host_error");
+    if (res.headersSent) return res.destroy();
+    res.status(503).set("Cache-Control", "no-store").json({ error: "server" });
+  });
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await prepareWebsite();
-  app.listen(Number(process.env.PORT || 4100), "0.0.0.0");
+  try {
+    await prepareWebsite();
+    const server = timeouts(
+      app.listen(Number(process.env.PORT || 4100), "0.0.0.0"),
+    );
+    const cleanup = async () => {
+      try {
+        await pool.query(`delete from attempts where until_at<now()-interval '1 day';
+          delete from usage_daily where day<current_date-35;
+          delete from second_factors where expires<now();
+          delete from sessions where expires<now();
+          delete from devices d where enrolled<now()-interval '31 days' and not exists (select from sessions s where s.uid=d.uid and s.proof=d.proof);
+          delete from school_preview.guest_sessions where expires<now()`);
+      } catch {
+        event("cleanup_failed");
+      }
+    };
+    setInterval(cleanup, 3600000).unref();
+    process.once("SIGTERM", () =>
+      server.close(async () => {
+        if (runtime !== pool) await runtime.end();
+        await pool.end();
+      }),
+    );
+  } catch {
+    event("startup_failed");
+    process.exitCode = 1;
+    await pool.end();
+    if (runtime !== pool) await runtime.end();
+  }
 }

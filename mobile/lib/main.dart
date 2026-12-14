@@ -33,6 +33,7 @@ part 'overview.dart';
 part 'workspace.dart';
 part 'forms.dart';
 part 'features.dart';
+part 'security.dart';
 
 typedef Data = Map<String, dynamic>;
 const logoBlue = Color(0xff033599),
@@ -53,7 +54,9 @@ final endpoint = kIsWeb
     ? Uri.base.origin
     : const String.fromEnvironment(
         'API_URL',
-        defaultValue: 'http://10.0.2.2:4100',
+        defaultValue: kReleaseMode
+            ? 'https://baghdadia-school-2slt.onrender.com'
+            : 'http://10.0.2.2:4100',
       );
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -455,7 +458,15 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   Future<void> login(String input) => run(() async {
     fx('tap');
     if (input.trim().isEmpty) throw 'invalid';
-    final r = await api.call('login', {'code': input.trim()});
+    late final Data r;
+    try {
+      r = await api.call('login', {'code': input.trim()});
+    } catch (e) {
+      if (e != 'otpRequired') rethrow;
+      final token = await promptSecret(otp: true);
+      if (token == null || !mounted) return;
+      r = await api.call('login', {'code': input.trim(), 'otp': token});
+    }
     api.token = r['session'];
     code.clear();
     if (r['guest'] == true) {

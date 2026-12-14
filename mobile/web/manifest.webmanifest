@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "مجموعة مدارس البغدادية",
+  "short_name": "البغدادية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#043699",
+  "theme_color": "#043699",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "assets/assets/logo.png", "sizes": "540x540", "type": "image/png"}
+  ]
+}
