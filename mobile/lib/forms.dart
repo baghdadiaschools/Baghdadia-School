@@ -531,6 +531,10 @@ extension Forms on SchoolState {
                           dimension: 220,
                           child: QrImageView(
                             data: value,
+                            semanticsLabel: tr(
+                              'Private sign-in QR code',
+                              'رمز الدخول الخاص QR',
+                            ),
                             size: 220,
                             padding: const EdgeInsets.all(28),
                             errorCorrectionLevel: QrErrorCorrectLevel.M,

@@ -287,7 +287,6 @@ extension Overview on SchoolState {
     return Reveal(
       Semantics(
         button: true,
-        tooltip: label(k),
         child: Press(
           key: ValueKey('square-$k'),
           tile: i,

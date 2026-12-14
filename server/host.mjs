@@ -24,10 +24,15 @@ export async function prepareWebsite() {
       throw Error("Invalid database runtime permissions");
   }
   if (process.env.RENDER === "true") app.set("trust proxy", 1);
+  // Coalesce concurrent health probes without caching any user response.
+  let health,
+    refreshAt = 0;
   app.get("/healthz", async (_req, res) => {
-    const { rowCount } = await pool.query(
-      "select 1 from migrations where version=4",
-    );
+    if (Date.now() >= refreshAt) {
+      refreshAt = Date.now() + 3000;
+      health = pool.query("select 1 from migrations where version=4");
+    }
+    const { rowCount } = await health;
     res
       .status(rowCount ? 200 : 503)
       .set("Cache-Control", "no-store")

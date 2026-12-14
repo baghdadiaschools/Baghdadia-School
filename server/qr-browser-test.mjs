@@ -47,7 +47,7 @@ export async function verifyCamera(app, url, admin, pool) {
       const notify=setInterval(async()=>{
         if(window.qrTestStopped){
           clearInterval(notify);
-          await fetch('/qr-fixture-stopped',{method:'POST'});
+          await fetch('/qr-fixture-stopped',{cache:'no-store'});
         }
       },150);
     })();`;
@@ -58,7 +58,7 @@ export async function verifyCamera(app, url, admin, pool) {
       .send(html.replace("flutter_bootstrap.js", "qr-fixture.js")),
   );
   app.get("/qr-fixture.js", (_, res) => res.type("js").send(fixture));
-  app.post("/qr-fixture-stopped", (_, res) => {
+  app.get("/qr-fixture-stopped", (_, res) => {
     stopped = true;
     res.sendStatus(204);
   });

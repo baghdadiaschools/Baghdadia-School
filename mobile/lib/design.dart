@@ -382,6 +382,7 @@ Widget brandLogo(double size, {bool useOriginal = false}) => ClipOval(
       padding: EdgeInsets.all(size * .06),
       child: Image.asset(
         useOriginal ? 'assets/intro-logo.png' : 'assets/logo.png',
+        excludeFromSemantics: true,
         width: size * .88,
         height: size * .88,
       ),

@@ -849,7 +849,11 @@ extension Workspace on SchoolState {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Image.asset('assets/intro-logo.png', width: 160),
+                              Image.asset(
+                                'assets/intro-logo.png',
+                                width: 160,
+                                excludeFromSemantics: true,
+                              ),
                               Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: Text(
