@@ -114,7 +114,9 @@ extension Workspace on SchoolState {
 
     Widget item(String k) {
       final current = k == active;
-      final color = current ? ctx.colors.primary : ctx.colors.onSurfaceVariant;
+      final color = current
+          ? (ctx.dark ? gold : ctx.colors.primary)
+          : ctx.colors.onSurfaceVariant;
       final name = switch (k) {
         'home' => tr('Overview', 'الرئيسية'),
         'schedule' => tr('Schedules', 'الجداول الدراسية'),
@@ -171,7 +173,9 @@ extension Workspace on SchoolState {
                                 ? PhosphorIconsBold.newspaper
                                 : icons[k],
                             size: 21,
-                            color: color,
+                            color: ctx.dark && !current
+                                ? Night.accent(k).line
+                                : color,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -841,7 +845,7 @@ extension Workspace on SchoolState {
               if (large)
                 Expanded(
                   child: Container(
-                    color: startupBlue,
+                    color: ctx.dark ? Night.surface : startupBlue,
                     child: Stack(
                       children: [
                         Align(
@@ -849,11 +853,14 @@ extension Workspace on SchoolState {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Image.asset(
-                                'assets/intro-logo.png',
-                                width: 160,
-                                excludeFromSemantics: true,
-                              ),
+                              if (ctx.dark)
+                                brandLogo(160, useOriginal: true)
+                              else
+                                Image.asset(
+                                  'assets/intro-logo.png',
+                                  width: 160,
+                                  excludeFromSemantics: true,
+                                ),
                               Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: Text(
@@ -868,13 +875,15 @@ extension Workspace on SchoolState {
                             ],
                           ),
                         ),
-                        const Positioned(
+                        Positioned(
                           bottom: 0,
                           left: 0,
                           right: 0,
                           child: AspectRatio(
                             aspectRatio: 480 / 190,
-                            child: CustomPaint(painter: Campus()),
+                            child: CustomPaint(
+                              painter: Campus(night: ctx.dark),
+                            ),
                           ),
                         ),
                       ],
@@ -919,7 +928,7 @@ extension Preferences on SchoolState {
         useSafeArea: true,
         elevation: 0,
         backgroundColor: Colors.transparent,
-        barrierColor: const Color(0x50071634),
+        barrierColor: ctx.dark ? Colors.black54 : const Color(0x50071634),
         constraints: const BoxConstraints(maxWidth: 840),
         sheetAnimationStyle: reduced
             ? AnimationStyle.noAnimation
@@ -1144,7 +1153,7 @@ extension Preferences on SchoolState {
                       'اسحب للأسفل للتحديث. استخدم رمز الدخول نفسه أو رمز QR على أي عدد من الأجهزة. سجّل الخروج من كل جهاز مشترك وحافظ على سرية رمزك.',
                     ),
                   ),
-                  const Text('Al-Baghdadia · 1.0.0'),
+                  const Text('Al-Baghdadia · 1.0.1'),
                 ],
               ),
               const Divider(),

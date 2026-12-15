@@ -490,7 +490,7 @@ extension Features on SchoolState {
                               bottomEnd: Radius.circular(mine ? 4 : 18),
                             ),
                             color: mine
-                                ? blue
+                                ? (ctx.dark ? Night.sent : blue)
                                 : Theme.of(ctx).colorScheme.surface,
                           ),
                           child: Column(

@@ -137,7 +137,7 @@ class _ScannerState extends State<Scanner> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(ar ? 'مسح رمز الدخول' : 'Scan login QR')),
-    backgroundColor: navy,
+    backgroundColor: context.dark ? Night.canvas : navy,
     body: SafeArea(
       child: LayoutBuilder(
         builder: (ctx, b) {

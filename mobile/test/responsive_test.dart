@@ -368,6 +368,9 @@ void main() {
               await capture('student-desktop');
             }
             expect(t.takeException(), isNull, reason: role);
+            if (width == 390 && theme == 'dark' && lang == 'en') {
+              await capture('$role-phone-dark');
+            }
             if (role == 'admin' &&
                 width == 390 &&
                 theme == 'light' &&
@@ -406,6 +409,12 @@ void main() {
             await t.pumpAndSettle();
             expect(s.workspaceKey.currentState!.isDrawerOpen, isTrue);
             final navBox = t.getRect(find.byType(Drawer));
+            if (width == 390 &&
+                role == 'admin' &&
+                theme == 'dark' &&
+                lang == 'ar') {
+              await capture('navigation-dark');
+            }
             expect(
               lang == 'ar' ? width - navBox.right : navBox.left,
               closeTo(0, 1),
@@ -523,6 +532,12 @@ void main() {
             }
             await s.clear();
             await t.pumpAndSettle();
+            if (role == 'admin' &&
+                width == 1440 &&
+                lang == 'en' &&
+                theme == 'dark') {
+              await capture('login-dark');
+            }
             if (role == 'admin' &&
                 width == 1440 &&
                 lang == 'ar' &&

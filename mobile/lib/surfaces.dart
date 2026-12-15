@@ -26,7 +26,7 @@ class TactileSurface extends StatelessWidget {
     final outline = focused
         ? (context.dark ? gold : blue)
         : primary
-        ? ink
+        ? (context.dark ? Night.canvas : ink)
         : context.frame;
     final move = quiet
         ? Offset.zero
@@ -123,7 +123,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     child: ListenableBuilder(
       listenable: states,
       builder: (context, child) => TactileSurface(
-        color: widget.onPressed == null ? Ui.powder : gold,
+        color: widget.onPressed == null
+            ? (context.dark ? Night.selected : Ui.powder)
+            : gold,
         primary: true,
         radius: 13,
         down: states.value.contains(WidgetState.pressed),

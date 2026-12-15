@@ -292,7 +292,7 @@ class _SettingsPillState extends State<SettingsPill> {
 
   @override
   Widget build(BuildContext context) {
-    final inkColor = context.dark ? Ui.powder : blue;
+    final inkColor = context.dark ? Night.sky.line : blue;
     Widget action(
       String id,
       String hint,
@@ -323,7 +323,7 @@ class _SettingsPillState extends State<SettingsPill> {
       onVerticalDragCancel: widget.dock == null ? null : () => drag?.cancel(),
       child: Magnetic(
         child: TactileSurface(
-          color: context.dark ? ink : Ui.butter,
+          color: context.dark ? Night.raised : Ui.butter,
           down: down,
           radius: 100,
           child: SizedBox(
@@ -370,9 +370,7 @@ class _SettingsPillState extends State<SettingsPill> {
                 ),
                 Center(
                   child: ColoredBox(
-                    color: context.dark
-                        ? context.colors.outlineVariant
-                        : const Color(0xffa79f70),
+                    color: context.dark ? Night.frame : const Color(0xffa79f70),
                     child: const SizedBox(width: 1, height: 24),
                   ),
                 ),
@@ -458,6 +456,9 @@ class _CountBadgeState extends State<CountBadge>
   @override
   Widget build(BuildContext context) => Badge(
     isLabelVisible: widget.count > 0,
+    offset: context.dark && widget.child is Icon
+        ? Offset(Directionality.of(context) == TextDirection.rtl ? -8 : 8, -8)
+        : null,
     backgroundColor: gold,
     textColor: ink,
     label: ScaleTransition(

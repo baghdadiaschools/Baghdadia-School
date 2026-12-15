@@ -108,6 +108,9 @@ extension AccountSecurity on SchoolState {
               child: Text(label('cancel')),
             ),
             FilledButton(
+              style: c.dark
+                  ? FilledButton.styleFrom(backgroundColor: gold)
+                  : null,
               onPressed: submit,
               child: Text(tr('Continue', 'متابعة')),
             ),

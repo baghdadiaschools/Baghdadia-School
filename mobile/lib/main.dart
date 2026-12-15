@@ -409,7 +409,9 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       ..showSnackBar(
         SnackBar(
           elevation: 0,
-          backgroundColor: blue,
+          backgroundColor: nav.currentContext?.dark == true
+              ? Night.selected
+              : blue,
           behavior: SnackBarBehavior.floating,
           margin: EdgeInsets.fromLTRB(
             16,

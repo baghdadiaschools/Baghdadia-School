@@ -58,7 +58,8 @@ class FeatureGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stroke = context.dark ? gold : blue;
+    final accent = Night.accent(feature);
+    final stroke = context.dark ? accent.line : blue;
     final glyph = icons[feature]!;
     final symbol = Stack(
       alignment: Alignment.center,
@@ -66,7 +67,7 @@ class FeatureGlyph extends StatelessWidget {
         Icon(
           secondaryGlyph[glyph],
           size: size,
-          color: context.dark ? blue : gold,
+          color: context.dark ? accent.fill : gold,
         ),
         Icon(glyph, size: size, color: stroke),
       ],
@@ -98,7 +99,7 @@ class FeatureGlyph extends StatelessWidget {
             padding: EdgeInsets.only(top: size * .1),
             child: Icon(
               PhosphorIconsBold.check,
-              color: context.dark ? gold : blue,
+              color: stroke,
               size: size * .43,
               textDirection: TextDirection.ltr,
             ),

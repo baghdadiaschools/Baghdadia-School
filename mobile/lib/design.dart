@@ -14,11 +14,6 @@ abstract final class Ui {
     butter,
     Colors.white,
   ];
-  static const nightTiles = [
-    Color(0xff1f385f),
-    Color(0xff25314a),
-    Color(0xff182942),
-  ];
   static const title = TextStyle(
     fontSize: 20,
     height: 1.45,
@@ -38,14 +33,48 @@ abstract final class Ui {
   );
 }
 
+// Neutral surfaces keep the brighter action colors confined to the symbols.
+abstract final class Night {
+  static const canvas = Color(0xff0a0a0b),
+      surface = Color(0xff171719),
+      tile = Color(0xff1d1d20),
+      raised = Color(0xff252528),
+      selected = Color(0xff323236),
+      divider = Color(0xff38383c),
+      frame = Color(0xff505055),
+      outline = Color(0xff949499),
+      text = Color(0xfffafafa),
+      muted = Color(0xffc0bfc5),
+      link = Color(0xffa6caff),
+      banner = Color(0xff1c1c20),
+      sent = Color(0xff343541);
+
+  static const sun = (line: gold, fill: Color(0xffad6014)),
+      sky = (line: Color(0xff81d5ff), fill: Color(0xff206ade)),
+      mint = (line: Color(0xff71f0c0), fill: Color(0xff117961)),
+      violet = (line: Color(0xffc9acff), fill: Color(0xff7546d1)),
+      peach = (line: Color(0xffffa381), fill: Color(0xffbb423a));
+  static const accents = [sky, sun, mint, violet, peach];
+
+  static ({Color line, Color fill}) accent(String feature) => switch (feature) {
+    'accounts' || 'grades' || 'manage' || 'assign' => sky,
+    'announcements' || 'broadcast' || 'news' => peach,
+    'schedule' || 'homework' || 'office' || 'catalog' => violet,
+    'attendance' || 'history' => mint,
+    'messages' || 'students' || 'send' || 'staff' => sun,
+    _ => (line: text, fill: outline),
+  };
+}
+
 extension Palette on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
   bool get dark => colors.brightness == Brightness.dark;
-  Color get frame => dark ? const Color(0xff8daee5) : ink;
-  Color get stamp => dark ? const Color(0xff030a19) : ink;
-  Color tone(int n) => dark && n.isOdd ? gold : colors.primary;
+  Color get frame => dark ? Night.frame : ink;
+  Color get stamp => dark ? Colors.black : ink;
+  Color tone(int n) =>
+      dark ? Night.accents[n % Night.accents.length].line : colors.primary;
   Color tint(int n) => dark
-      ? const Color(0xff263d64)
+      ? Color.alphaBlend(tone(n).withValues(alpha: .11), Night.surface)
       : n.isEven
       ? Ui.powder
       : Ui.butter;
@@ -56,25 +85,37 @@ extension Palette on BuildContext {
 
 ThemeData design(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final text = dark ? const Color(0xfff3f6ff) : ink;
-  final sub = dark ? const Color(0xffb3c1db) : const Color(0xff526483);
-  final border = dark ? const Color(0xff536d97) : const Color(0xffb7c7e1);
-  final surface = dark ? const Color(0xff192843) : Colors.white;
-  final primary = dark ? const Color(0xffa5c2ff) : blue;
-  final scheme = ColorScheme.fromSeed(seedColor: blue, brightness: brightness)
-      .copyWith(
+  final text = dark ? Night.text : ink;
+  final sub = dark ? Night.muted : const Color(0xff526483);
+  final border = dark ? Night.divider : const Color(0xffb7c7e1);
+  final surface = dark ? Night.surface : Colors.white;
+  final primary = dark ? Night.link : blue;
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: dark ? Night.surface : blue,
+        brightness: brightness,
+      ).copyWith(
         primary: primary,
-        onPrimary: dark ? navy : Colors.white,
+        onPrimary: dark ? Night.canvas : Colors.white,
+        primaryContainer: dark ? Night.selected : null,
+        onPrimaryContainer: dark ? Night.text : null,
+        surfaceTint: dark ? Colors.transparent : null,
         surface: surface,
+        surfaceDim: dark ? Night.canvas : null,
+        surfaceBright: dark ? Night.selected : null,
+        surfaceContainerLowest: dark ? Night.canvas : null,
+        surfaceContainer: dark ? Night.tile : null,
+        surfaceContainerHigh: dark ? Night.raised : null,
         onSurface: text,
         onSurfaceVariant: sub,
+        outline: dark ? Night.outline : null,
         outlineVariant: border,
         secondary: primary,
-        secondaryContainer: dark ? const Color(0xff263d68) : Ui.powder,
-        onSecondaryContainer: primary,
+        secondaryContainer: dark ? Night.selected : Ui.powder,
+        onSecondaryContainer: dark ? Night.text : primary,
         surfaceContainerLow: surface,
         surfaceContainerHighest: dark
-            ? const Color(0xff293856)
+            ? Night.selected
             : const Color(0xffedf1f9),
       );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
@@ -87,7 +128,12 @@ ThemeData design(Brightness brightness) {
     focusColor: primary.withValues(alpha: .22),
     fontFamily: 'Nunito',
     fontFamilyFallback: const ['Tajawal'],
-    scaffoldBackgroundColor: dark ? navy : snow,
+    scaffoldBackgroundColor: dark ? Night.canvas : snow,
+    iconButtonTheme: dark
+        ? IconButtonThemeData(
+            style: IconButton.styleFrom(foregroundColor: Night.text),
+          )
+        : null,
     visualDensity: VisualDensity.standard,
     splashFactory: NoSplash.splashFactory,
     dividerTheme: DividerThemeData(color: border, space: 1),
@@ -134,9 +180,10 @@ ThemeData design(Brightness brightness) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: surface,
+      fillColor: dark ? Night.canvas : surface,
+      prefixIconColor: dark ? Night.link : null,
       border: edge(border),
-      enabledBorder: edge(sub, 1.5),
+      enabledBorder: edge(dark ? Night.outline : sub, 1.5),
       focusedBorder: edge(primary, 3),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       hintStyle: TextStyle(color: sub),
@@ -152,7 +199,7 @@ ThemeData design(Brightness brightness) {
         backgroundColor: Colors.transparent,
         disabledBackgroundColor: Colors.transparent,
         foregroundColor: ink,
-        disabledForegroundColor: const Color(0xff546279),
+        disabledForegroundColor: dark ? Night.muted : const Color(0xff546279),
         elevation: 0,
         shadowColor: Colors.transparent,
         shape: shape,
@@ -217,7 +264,11 @@ class Glyph extends StatelessWidget {
       color: context.tint(tone),
       borderRadius: BorderRadius.circular(size * .31),
     ),
-    child: Icon(icon, size: size * .54, color: context.tone(tone)),
+    child: Icon(
+      icon,
+      size: size * (context.dark ? .62 : .54),
+      color: context.tone(tone),
+    ),
   );
 }
 
@@ -270,7 +321,7 @@ class _PressState extends State<Press> {
     final fill = tile == null
         ? context.colors.surface
         : context.dark
-        ? Ui.nightTiles[tile % 3]
+        ? Night.tile
         : Ui.tiles[tile % 6];
     return Magnetic(
       card: true,
@@ -411,21 +462,22 @@ Widget avatar(String name, {double size = 40}) => Builder(
 
 // The school courtyard is drawn at any scale, anchored to the end of the banner.
 class Campus extends CustomPainter {
-  const Campus();
+  const Campus({this.night = false});
+  final bool night;
   @override
   void paint(Canvas c, Size size) {
     final scale = min(size.width / 480, size.height / 190);
     c.translate(size.width - 480 * scale, size.height - 190 * scale);
     c.scale(scale);
     final p = Paint()..isAntiAlias = true;
-    const sky = Color(0xff2456ba),
-        distant = Color(0xff4575d6),
-        shadow = Color(0xff193e91),
-        roof = Color(0xff2d60bc),
-        pane = Color(0xff699bf0),
-        stone = Color(0xffccddff),
-        white = Color(0xfff9fbff),
-        ochre = Color(0xffffbe47);
+    final sky = night ? const Color(0xff2b2b33) : const Color(0xff2456ba),
+        distant = night ? const Color(0xff42424c) : const Color(0xff4575d6),
+        shadow = night ? Night.canvas : const Color(0xff193e91),
+        roof = night ? const Color(0xff424f79) : const Color(0xff2d60bc),
+        pane = night ? const Color(0xffffd985) : const Color(0xff699bf0),
+        stone = night ? const Color(0xff9398ac) : const Color(0xffccddff),
+        white = night ? const Color(0xffd9dbeb) : const Color(0xfff9fbff);
+    const ochre = Color(0xffffbe47);
     void rect(num x, num y, num w, num h, Color color, [double r = 0]) =>
         c.drawRRect(
           RRect.fromRectAndRadius(
@@ -466,6 +518,7 @@ class Campus extends CustomPainter {
     );
     circle(282, 197, 182, sky);
     circle(406, 73, 39, gold);
+    if (night) circle(420, 62, 29, sky);
     for (final cloud in [
       const Offset(120, 72),
       const Offset(329, 46),
@@ -489,7 +542,7 @@ class Campus extends CustomPainter {
     }
     for (final x in [103, 299]) {
       rect(x, 102, 124, 79, stone);
-      rect(x, 111, 124, 5, const Color(0xff9ebdf5));
+      rect(x, 111, 124, 5, night ? distant : const Color(0xff9ebdf5));
       rect(x - 4, 99, 132, 12, roof, 2);
       rect(x - 5, 98, 134, 4, white);
       for (int i = 0; i < 5; i++) {
@@ -566,5 +619,5 @@ class Campus extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(Campus oldDelegate) => false;
+  bool shouldRepaint(Campus oldDelegate) => night != oldDelegate.night;
 }

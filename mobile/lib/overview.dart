@@ -37,7 +37,7 @@ extension Overview on SchoolState {
       label: Text(createUser),
     );
     return TactileSurface(
-      color: blue,
+      color: ctx.dark ? Night.banner : blue,
       child: LayoutBuilder(
         builder: (context, c) {
           final art = min(admin ? 210.0 : 148.0, c.maxWidth * .39);
@@ -51,7 +51,7 @@ extension Overview on SchoolState {
                   height: art * 190 / 480,
                   child: Transform.flip(
                     flipX: ar,
-                    child: const CustomPaint(painter: Campus()),
+                    child: CustomPaint(painter: Campus(night: ctx.dark)),
                   ),
                 ),
               Padding(
@@ -283,7 +283,9 @@ extension Overview on SchoolState {
 
   Widget quick(BuildContext ctx, String k, int i, double side) {
     final detail = tileDetail(k);
-    final size = (side * .30).clamp(44.0, 52.0);
+    final size = ctx.dark
+        ? (side * .34).clamp(48.0, 60.0)
+        : (side * .30).clamp(44.0, 52.0);
     return Reveal(
       Semantics(
         button: true,
@@ -782,7 +784,7 @@ extension Overview on SchoolState {
             clipBehavior: Clip.antiAlias,
             borderRadius: BorderRadius.circular(17),
             child: Ink(
-              decoration: const BoxDecoration(color: blue),
+              decoration: BoxDecoration(color: ctx.dark ? Night.raised : blue),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,

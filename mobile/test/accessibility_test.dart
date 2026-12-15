@@ -5,6 +5,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'widget_test.dart' show TestApi;
 
 void main() {
+  test('Dark surfaces stay neutral and feature icons retain contrast', () {
+    final theme = design(Brightness.dark);
+    final colors = theme.colorScheme;
+    for (final surface in [
+      theme.scaffoldBackgroundColor,
+      colors.surface,
+      Night.tile,
+      colors.surfaceContainerHigh,
+      colors.surfaceContainerHighest,
+    ]) {
+      expect((surface.b - surface.r).abs(), lessThan(.025));
+      final background = surface.computeLuminance() + .05;
+      for (final foreground in [
+        colors.onSurface,
+        colors.onSurfaceVariant,
+        colors.primary,
+      ]) {
+        expect(
+          (foreground.computeLuminance() + .05) / background,
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    }
+    for (final key in icons.keys) {
+      final accent = Night.accent(key);
+      expect(
+        (accent.line.computeLuminance() + .05) /
+            (Night.tile.computeLuminance() + .05),
+        greaterThanOrEqualTo(4.5),
+        reason: key,
+      );
+    }
+  });
+
   for (final mode in ['dark', 'light']) {
     testWidgets('Sign-in labels, contrast, keyboard and direction in $mode', (
       t,
