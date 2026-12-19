@@ -1,0 +1,8 @@
+/*
+  Content-Security-Policy: default-src 'self';base-uri 'self';font-src 'self' data: https://fonts.gstatic.com;form-action 'self';frame-ancestors 'none';img-src 'self' data: blob:;object-src 'none';script-src 'self' 'wasm-unsafe-eval';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests;worker-src 'self' blob:;connect-src 'self' blob: https://fonts.gstatic.com;media-src 'self' blob:
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()
+  Referrer-Policy: no-referrer
+  Cache-Control: no-cache

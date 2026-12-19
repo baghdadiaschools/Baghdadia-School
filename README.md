@@ -2,7 +2,7 @@
 
 [Security, deployment safeguards and mobile release instructions](SECURITY.md) · [Verification report](RELEASE-CHECKS.md)
 
-Flutter for Android and iOS with tablet layouts. The Node API stores school records, sessions, audit history and private files in PostgreSQL. Only administrators create accounts. The AI card is disabled.
+The [live school app](https://baghdadia-school.pages.dev/) runs on Cloudflare Pages. A private Worker and a SQLite-backed Durable Object serve the API, school records, sessions, audit history and private files. See the [Cloudflare release and recovery guide](server/cloud/README.md) for production. The Node and PostgreSQL setup below is for local development and migration tests. Only administrators create accounts. The AI card is disabled.
 
 [Administrator guide](ADMIN.md) · [Verification](VERIFICATION.md) · [Branding and audio](mobile/README.md) · [Migration](server/001.sql) · [Environment](server/.env.example)
 
@@ -99,7 +99,7 @@ For iOS configure provisioning and signing in Xcode on macOS. Run `flutter build
 
 Native releases from 1.0.2 default to `https://baghdadia-school.pages.dev`. To override this, pass `--dart-define=API_URL=https://your-school-host` at build time. Web clients use the origin they open. Keep the Cloudflare Pages project and address under school control while clients use this endpoint.
 
-The existing Cloudflare Pages endpoint forwards school API traffic to Render. PostgreSQL and the Node service remain on Render. Keep the Render address available for existing installations and the Pages upstream. The optional Worker in `edge/` requires separate configuration. No PC tunnel is needed for this route.
+Pages uses a private service binding to `baghdadia-api`. No Render service, local computer or tunnel is required. Update installed Android builds older than 1.0.2 before use. The original optional Render proxy in `edge/worker.mjs` is historical and must not be deployed over this configuration.
 
 After deployment, compare `/version.json` on both hosts, check that `GET /healthz` returns a ready response, and verify an unauthenticated JSON `POST /api/state` returns 401 with `Cache-Control: no-store`. Test a school-issued account on a device before distributing an update. Never log codes or tokens.
 

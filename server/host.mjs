@@ -1,12 +1,4 @@
-import {
-  app,
-  migrate,
-  pool,
-  bootstrap,
-  runtime,
-  guestVerifier,
-} from "./main.mjs";
-import { handoff } from "./cloud/handoff.mjs";
+import { app, migrate, pool, bootstrap, runtime } from "./main.mjs";
 import { event, timeouts } from "./guard.mjs";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -75,15 +67,36 @@ export async function prepareWebsite() {
     res.status(503).set("Cache-Control", "no-store").json({ error: "server" });
   });
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Retired Render origin. Do not open the old database or accept stale writes.
+// Never redirect POST bodies, credentials or query strings to another host.
+export function retiredOrigin() {
+  const site = express();
+  site.disable("x-powered-by");
+  site.use((req, res) => {
+    res.set({
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+    });
+    if (req.method === "GET" || req.method === "HEAD") {
+      if (req.path === "/healthz") return res.json({ retired: true });
+      if (!req.path.startsWith("/api/"))
+        return res.redirect(302, "https://baghdadia-school.pages.dev/");
+    }
+    res.status(410).json({ error: "maintenance" });
+  });
+  return site;
+}
+if (
+  process.argv[1] === fileURLToPath(import.meta.url) &&
+  process.env.RENDER === "true"
+) {
+  timeouts(retiredOrigin().listen(Number(process.env.PORT || 4100), "0.0.0.0"));
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     await prepareWebsite();
-    const handler =
-      process.env.RENDER === "true"
-        ? await handoff(app, pool, guestVerifier)
-        : app;
     const server = timeouts(
-      handler.listen(Number(process.env.PORT || 4100), "0.0.0.0"),
+      app.listen(Number(process.env.PORT || 4100), "0.0.0.0"),
     );
     const cleanup = async () => {
       try {

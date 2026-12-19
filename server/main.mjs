@@ -97,7 +97,7 @@ app.locals.uploadAllowed = async (req, action) => {
 const random = () => randomBytes(32).toString("hex");
 // Salted scrypt verifier for the sample school only. No guest login creates
 // an account, device or session in the live school's tables.
-export const guestVerifier =
+const guestVerifier =
   process.env.GUEST_CODE_HASH ??
   "c65db61554d9078ef090842b039ab7a4ab5a39cc34da6367cc7f07cea0e3b287:3d2bc5c05a43c3af73d76eced6a2542afbd1cc7f37b44618c6509c07ff9f45eaf0e0c7e65c47b0d82ada70d77786eecdd671871029e0de4f5dcd17caadd5465b";
 const guestEnabled = /^[a-f0-9]{64}:[a-f0-9]{128}$/.test(guestVerifier);
