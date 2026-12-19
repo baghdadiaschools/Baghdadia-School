@@ -1,4 +1,12 @@
-import { app, migrate, pool, bootstrap, runtime } from "./main.mjs";
+import {
+  app,
+  migrate,
+  pool,
+  bootstrap,
+  runtime,
+  guestVerifier,
+} from "./main.mjs";
+import { handoff } from "./cloud/handoff.mjs";
 import { event, timeouts } from "./guard.mjs";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -70,8 +78,12 @@ export async function prepareWebsite() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     await prepareWebsite();
+    const handler =
+      process.env.RENDER === "true"
+        ? await handoff(app, pool, guestVerifier)
+        : app;
     const server = timeouts(
-      app.listen(Number(process.env.PORT || 4100), "0.0.0.0"),
+      handler.listen(Number(process.env.PORT || 4100), "0.0.0.0"),
     );
     const cleanup = async () => {
       try {
