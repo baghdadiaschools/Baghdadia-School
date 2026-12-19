@@ -86,14 +86,22 @@ For Android create or use an upload keystore stored outside the repository. With
 keytool -genkeypair -v -keystore "$HOME/baghdadia-upload.jks" -keyalg RSA -keysize 3072 -validity 10000 -alias upload
 ```
 
-Create ignored mobile/android/key.properties with four lines, storeFile set to the absolute path using forward slashes, storePassword, keyAlias=upload and keyPassword, each in key=value format. Protect this file. Release signing is configured only when this file exists. From mobile run the following with your own hostname.
+Set `BAGHDADIA_SIGNING_FILE` to a private properties file outside the repository or use the ignored `mobile/android/key.properties`. Include storeFile (absolute path using forward slashes), storePassword, keyAlias and keyPassword in key=value format on separate lines. Protect this file. From mobile run the following commands.
 
 ```sh
-flutter build appbundle --release --dart-define=API_URL=https://school-api.example.org
-flutter build apk --release --dart-define=API_URL=https://school-api.example.org
+flutter build appbundle --release
+flutter build apk --release
 ```
 
-For iOS configure provisioning and signing in Xcode on macOS. Run `flutter build ipa --release --dart-define=API_URL=https://school-api.example.org` and validate the archive in Organizer. No deployment, production signing or store submission is included.
+For iOS configure provisioning and signing in Xcode on macOS. Run `flutter build ipa --release` and validate the archive in Organizer.
+
+### Cloudflare connection
+
+Native releases from 1.0.2 default to `https://baghdadia-school.pages.dev`. To override this, pass `--dart-define=API_URL=https://your-school-host` at build time. Web clients use the origin they open. Keep the Cloudflare Pages project and address under school control while clients use this endpoint.
+
+The existing Cloudflare Pages endpoint forwards school API traffic to Render. PostgreSQL and the Node service remain on Render. Keep the Render address available for existing installations and the Pages upstream. The optional Worker in `edge/` requires separate configuration. No PC tunnel is needed for this route.
+
+After deployment, compare `/version.json` on both hosts, check that `GET /healthz` returns a ready response, and verify an unauthenticated JSON `POST /api/state` returns 401 with `Cache-Control: no-store`. Test a school-issued account on a device before distributing an update. Never log codes or tokens.
 
 ## Startup video
 

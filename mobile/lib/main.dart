@@ -55,7 +55,7 @@ final endpoint = kIsWeb
     : const String.fromEnvironment(
         'API_URL',
         defaultValue: kReleaseMode
-            ? 'https://baghdadia-school-2slt.onrender.com'
+            ? 'https://baghdadia-school.pages.dev'
             : 'http://10.0.2.2:4100',
       );
 void main() {

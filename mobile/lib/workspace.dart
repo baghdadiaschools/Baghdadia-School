@@ -1153,7 +1153,7 @@ extension Preferences on SchoolState {
                       'اسحب للأسفل للتحديث. استخدم رمز الدخول نفسه أو رمز QR على أي عدد من الأجهزة. سجّل الخروج من كل جهاز مشترك وحافظ على سرية رمزك.',
                     ),
                   ),
-                  const Text('Al-Baghdadia · 1.0.1'),
+                  const Text('Al-Baghdadia · 1.0.2'),
                 ],
               ),
               const Divider(),
