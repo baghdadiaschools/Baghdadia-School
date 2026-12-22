@@ -153,6 +153,58 @@ test("all dates, period numbers, subjects and empty periods from the school char
   db.close();
 });
 
+test("upgrade the legacy sixth-grade guest without moving real pupils or schedules", (t) => {
+  const { db, sql } = school();
+  t.after(() => db.close());
+  installChart(sql);
+  // Simulate the previously deployed preview with section 1 in sixth Arabic.
+  db.exec(`update demo_classes set name='السادس الإعدادي' where id=1;
+    update demo_sections set name='عربي' where id=1;
+    insert into accounts(name,school_id,role,section_id) values('Test','001','student',1);`);
+  installChart(sql, true);
+  const target = db
+    .prepare(
+      `select s.id from demo_sections s join demo_classes c on c.id=s.class_id
+    where c.name='الرابع الإعدادي' and s.name='أجنبي'`,
+    )
+    .get().id;
+  assert.notEqual(target, 1);
+  initialize(sql);
+  initialize(sql);
+  for (const table of [
+    "accounts",
+    "assignments",
+    "attendance",
+    "grades",
+    "posts",
+  ]) {
+    const ids = db
+      .prepare(
+        "select distinct section_id from demo_" +
+          table +
+          " where section_id is not null",
+      )
+      .all();
+    assert.deepEqual(
+      ids.map((r) => r.section_id),
+      [target],
+    );
+  }
+  assert.equal(
+    db.prepare("select section_id from accounts where school_id='001'").get()
+      .section_id,
+    1,
+  );
+  assert.equal(db.prepare("select count(*) n from schedules").get().n, 108);
+  assert.equal(
+    db
+      .prepare("select count(*) n from demo_schedules where section_id=?")
+      .get(target).n,
+    9,
+  );
+  assert.equal(db.prepare("pragma foreign_key_check").all().length, 0);
+});
+
 test("existing months, later corrections and calendar overrides survive publication and replay", () => {
   const { db, sql } = school();
   db.exec(`insert into years(name) values ('2026–2027');

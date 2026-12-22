@@ -157,7 +157,6 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   bool get soundEnabled => prefs['sound'] != false;
   double get effectVolume => (prefs['volume'] as num?)?.toDouble() ?? 1.0;
   Data? _beforeGuest;
-  int? guestScheduleSection, guestScheduleDay;
   // A signed-out device can still have the previous account's cached style.
   bool loginArabic = true;
   bool get ar => state.isEmpty ? loginArabic : prefs['lang'] != 'en';
@@ -263,7 +262,6 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       if (widget.api == null) watchGuest('', '');
       prefs = _beforeGuest ?? {};
       _beforeGuest = null;
-      guestScheduleSection = guestScheduleDay = null;
       api.guestRole = null;
     }
     api.token = '';
@@ -293,7 +291,6 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
 
   void _acceptState(Data data) {
     if (state['today'] != data['today']) {
-      guestScheduleDay = null;
       monthOffset = 0;
     }
     state = data;

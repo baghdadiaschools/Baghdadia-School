@@ -44,6 +44,46 @@ export const tables = [...ddl.matchAll(/create table (\w+)/g)].map((m) => m[1]);
 const names = new RegExp("\\b(" + tables.join("|") + ")\\b", "g");
 export const preview = (sql) =>
   sql.replace(names, "demo_$1").replace("as demo_files", "as files");
+
+// Only the isolated sample school is moved. Look up the chart section by
+// name because an existing installation may have assigned different IDs.
+export function pinGuestSection(sql) {
+  const dest = sql
+    .exec(
+      `select s.id from demo_sections s
+    join demo_classes c on c.id=s.class_id join demo_years y on y.id=s.year_id
+    where c.name='الرابع الإعدادي' and s.name='أجنبي' and y.name='2026–2027'`,
+    )
+    .toArray()[0];
+  const source = sql
+    .exec(
+      "select section_id from demo_accounts where school_id='DEMO-01' and role='student'",
+    )
+    .one().section_id;
+  if (!dest) {
+    // The initial single-section sample precedes the chart import.
+    if (sql.exec("select count(*) as n from demo_sections").one().n !== 1)
+      throw Error("Missing fourth preparatory English preview");
+    sql.exec("update demo_classes set name='الرابع الإعدادي' where id=1");
+    sql.exec("update demo_sections set name='أجنبي' where id=1");
+    return;
+  }
+  if (source === dest.id) return;
+  for (const table of [
+    "accounts",
+    "assignments",
+    "attendance",
+    "grades",
+    "posts",
+  ]) {
+    sql.exec(
+      "update demo_" + table + " set section_id=? where section_id=?",
+      dest.id,
+      source,
+    );
+  }
+}
+
 export function initialize(sql) {
   sql.exec(
     "CREATE TABLE IF NOT EXISTS school_config(id INTEGER PRIMARY KEY CHECK(id=1),wrapped TEXT NOT NULL,guest TEXT NOT NULL,zone TEXT NOT NULL, stamp TEXT NOT NULL) STRICT",
@@ -51,8 +91,10 @@ export function initialize(sql) {
   if (
     sql.exec("SELECT name FROM sqlite_master WHERE name='accounts'").toArray()
       .length
-  )
+  ) {
+    pinGuestSection(sql);
     return;
+  }
   sql.exec(ddl);
   sql.exec(preview(ddl).replaceAll("create index ", "create index demo_"));
   sql.exec(`create table slots(n integer primary key);
@@ -83,4 +125,5 @@ insert into lessons(schedule_id,day,slot,subject_id,teacher_id,start_time,end_ti
  select 1,'2000-01-02',n,n,case when n in (1,3) then 2 end,printf('%02d:%02d:00',8+(n-1)*50/60,(n-1)*50%60),printf('%02d:%02d:00',8+((n-1)*50+45)/60,((n-1)*50+45)%60) from slots;
 insert into audit(actor,action,target) values (3,'publish','1'),(2,'grade','1'),(2,'attendance','1');`),
   );
+  pinGuestSection(sql);
 }

@@ -155,8 +155,6 @@ export function installChart(sql, demo = false) {
       "delete from lessons where schedule_id=1 and exists (select 1 from schedules where id=1 and section_id=1)",
     );
     run("delete from schedules where id=1 and section_id=1");
-    run("update classes set name=? where id=1", chart.at(-1)[0]);
-    run("update sections set name=? where id=1", chart.at(-1)[1]);
     for (const [id, key] of [
       [1, "M"],
       [2, "A"],

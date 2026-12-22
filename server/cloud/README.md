@@ -52,7 +52,7 @@ The one-time transaction in `publish-timetable.mjs` inserts missing school month
 
 The server returns the school date, tomorrow and a relative delay to midnight in Asia/Baghdad. The client schedules a refresh for that boundary, checks again on resume and retries on the eight-second foreground polling cycle. The date is independent of device clocks. An offline dashboard warns when its refresh fails. Regular students receive only their assigned schedule. Their poll compares a version of the authorized lessons, calendar and attachment metadata so republishing or closing the school updates an open dashboard.
 
-The guest student starts in sixth preparatory Arabic. Automatic mode uses dated records for the selected guest section. Manual weekday browsing reads the first Sunday–Thursday of the imported guest chart, including on days off. Back to tomorrow or a change of school date restores automatic mode. The selected section stays in memory during role switches and clears on sign-out or reload. Live edits, calendar exceptions, private attachments and teacher names are outside the isolated preview.
+The guest preview is restricted to fourth preparatory English (الرابع الإعدادي · أجنبي). The student sees tomorrow automatically, with no grade or weekday picker. The read-only role switch remains available. Guest teacher and administrator views use the same isolated section. On initialization, previously seeded guest records move together to this section. Real accounts and schedules stay untouched.
 
 ## Operations and recovery
 

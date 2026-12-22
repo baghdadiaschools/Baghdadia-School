@@ -7,7 +7,6 @@ import {
 } from "node:crypto";
 import { enroll, verifyFactor } from "./factor.mjs";
 import { preview } from "./schema.mjs";
-import { start as chartStart } from "./timetable.mjs";
 import { query, throttle, localDay, schoolClock } from "./storage.mjs";
 const random = () => randomBytes(32).toString("hex");
 const guestReads = new Set([
@@ -569,6 +568,14 @@ export function serve(sql, config, req, b, action, ip) {
           " order by id",
         ...(key === "assignments" && !admin ? [uid] : []),
       );
+    if (guest) {
+      const group = one(
+        "select section_id from accounts where school_id='DEMO-01' and role='student'",
+      );
+      const section = state.sections.find((s) => s.id === group.section_id);
+      state.sections = [section];
+      state.classes = state.classes.filter((c) => c.id === section.class_id);
+    }
     if (admin) {
       if (!guest)
         me.mfa = !!one(
@@ -597,48 +604,15 @@ export function serve(sql, config, req, b, action, ip) {
               where not deleted group by a.id order by name`,
       );
       state.calendar = q("select * from calendar order by day");
-      state.schedules = q("select * from schedules order by month desc");
+      state.schedules = guest
+        ? q(
+            "select * from schedules where section_id=$1 order by month desc",
+            state.sections[0].id,
+          )
+        : q("select * from schedules order by month desc");
     }
     if (student) {
       Object.assign(state, schedule(state.tomorrow));
-      // The isolated preview school has a copy of the repeating chart.
-      // Read one school week. No account, teacher, file or live school data
-      // is needed to switch between the twelve schedules.
-      if (guest) {
-        const weeks = new Map();
-        for (const row of q(
-          `select s.section_id, cast(strftime('%w', l.day) as integer) weekday,
-                  l.slot, l.subject_id
-             from schedules s join lessons l on l.schedule_id=s.id
-            where s.month=date($1,'start of month')
-              and l.day between $1 and date($1,'+4 days')
-            order by s.id,l.day,l.slot`,
-          chartStart,
-        )) {
-          if (!weeks.has(row.section_id))
-            weeks.set(row.section_id, {
-              section_id: row.section_id,
-              days: Array.from({ length: 5 }, () => Array(7).fill(null)),
-              tomorrow: null,
-            });
-          weeks.get(row.section_id).days[row.weekday][row.slot - 1] =
-            row.subject_id;
-        }
-        // Automatic mode uses the actual dated records, even when the
-        // selected grade differs from the sample student's assigned grade.
-        for (const row of q(
-          `select s.section_id,l.slot,l.subject_id from schedules s
-             left join lessons l on l.schedule_id=s.id and l.day=$1
-            where s.month=date($1,'start of month')`,
-          state.tomorrow,
-        )) {
-          const week = weeks.get(row.section_id);
-          if (!week) continue;
-          week.tomorrow ??= Array(7).fill(null);
-          if (row.slot) week.tomorrow[row.slot - 1] = row.subject_id;
-        }
-        state.guestWeeks = [...weeks.values()];
-      }
     }
     state.posts = q(
       `select p.*,a.name as writer,a.role as writer_role,r.uid is not null as read,r.done, coalesce((select json_group_array(json_object('id',id,'name',name)) from files where post_id=p.id),'[]') as files from posts p join accounts a on a.id=p.author left join receipts r on r.uid=$4 and r.post_id=p.id where ${visible} order by p.id desc`,
@@ -1043,6 +1017,13 @@ export function serve(sql, config, req, b, action, ip) {
     return result;
   }
   if (action === "monthly") {
+    if (guest)
+      allow(
+        one(
+          "select 1 from schedules s join accounts a on a.section_id=s.section_id where s.id=$1 and a.school_id='DEMO-01' and a.role='student'",
+          b.id,
+        ),
+      );
     return {
       rows: q(
         "select * from lessons where schedule_id=$1 order by day,slot",

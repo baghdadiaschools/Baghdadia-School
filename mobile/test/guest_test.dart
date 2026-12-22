@@ -29,53 +29,16 @@ class PreviewApi extends Api {
         final weekday = DateTime.parse(tomorrow).weekday % 7;
         data['calendar'] = {'school': weekday < 5};
         data['classes'] = [
-          {'id': 1, 'name': 'السادس الإعدادي'},
-          {'id': 2, 'name': 'الأول المتوسط'},
+          {'id': 1, 'name': 'الرابع الإعدادي'},
         ];
         data['sections'] = [
-          {'id': 1, 'class_id': 1, 'name': 'عربي', 'year_id': 1},
-          {'id': 7, 'class_id': 2, 'name': 'أجنبي (ب)', 'year_id': 1},
+          {'id': 1, 'class_id': 1, 'name': 'أجنبي', 'year_id': 1},
         ];
         data['subjects'] = [
-          {'id': 1, 'name': 'كيمياء'},
-          {'id': 2, 'name': 'عربي'},
-          {'id': 3, 'name': 'رياضيات'},
+          {'id': 1, 'name': 'أحياء'},
+          {'id': 2, 'name': 'جرائم البعث'},
         ];
-        data['guestWeeks'] = [
-          for (final id in [1, 7])
-            {
-              'section_id': id,
-              'tomorrow': [
-                id == 1
-                    ? 1
-                    : weekday == 0
-                    ? 2
-                    : 3,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-              ],
-              'days': [
-                for (var i = 0; i < 5; i++)
-                  [
-                    id == 1
-                        ? 1
-                        : i == 0
-                        ? 2
-                        : 3,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                  ],
-              ],
-            },
-        ];
+        data['lessons'][0]['subject_id'] = weekday == 0 ? 1 : 2;
       }
       return data;
     }
@@ -85,7 +48,7 @@ class PreviewApi extends Api {
 
 void main() {
   testWidgets(
-    'Midnight restores automatic mode for the selected guest section and retries after disconnection',
+    'Fixed guest schedule rolls over at midnight and retries after disconnection',
     (t) async {
       final api = PreviewApi()..delay = 5000;
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -94,11 +57,7 @@ void main() {
       final s = t.state<SchoolState>(find.byType(School));
       await s.login('test only');
       await t.pumpAndSettle();
-      s.update(() {
-        s.guestScheduleSection = 7;
-        s.guestScheduleDay = 0;
-      });
-      await t.pumpAndSettle();
+      expect(find.text('أحياء'), findsOneWidget);
       api.today = '2026-12-13';
       api.tomorrow = '2026-12-14';
       api.connected = false;
@@ -110,28 +69,21 @@ void main() {
       await t.pump(const Duration(seconds: 8));
       await t.pumpAndSettle();
       expect(s.scheduleStale, isFalse);
-      expect(s.guestScheduleDay, isNull);
-      expect(s.guestScheduleSection, 7);
+      expect(s.me['section_id'], 1);
       expect(s.state['tomorrow'], '2026-12-14');
-      expect(find.text('رياضيات'), findsOneWidget);
+      expect(find.text('جرائم البعث'), findsOneWidget);
       api.today = '2026-12-17';
       api.tomorrow = '2026-12-18';
       await s.poll(resumed: true);
       await t.pumpAndSettle();
       expect(find.textContaining('يوم عطلة'), findsOneWidget);
-      expect(find.text('رياضيات'), findsNothing);
-      await t.tap(find.byKey(const ValueKey('guest-next-day')));
-      await t.pumpAndSettle();
-      expect(s.guestScheduleDay, 0);
-      await t.tap(find.byKey(const ValueKey('guest-auto-day')));
-      await t.pumpAndSettle();
-      expect(find.textContaining('يوم عطلة'), findsOneWidget);
+      expect(find.text('جرائم البعث'), findsNothing);
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
   for (final lang in ['ar', 'en']) {
     testWidgets(
-      'Guest browses sections and weekdays in $lang without changing profile',
+      'Guest sees fourth preparatory English without switching controls in $lang',
       (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = const Size(390, 844);
@@ -142,44 +94,26 @@ void main() {
         final s = t.state<SchoolState>(find.byType(School));
         await s.login('test only');
         await t.pumpAndSettle();
-        expect(find.text('كيمياء'), findsOneWidget);
-        expect(
-          find.text(lang == 'ar' ? 'غير مجدول' : 'Not scheduled'),
-          findsNWidgets(6),
-        );
-        await t.tap(find.byKey(const ValueKey('guest-schedule-section')));
-        await t.pumpAndSettle();
-        await t.tap(find.text('الأول المتوسط · أجنبي (ب)').last);
-        await t.pumpAndSettle();
-        expect(find.text('عربي'), findsWidgets);
-        expect(find.text('كيمياء'), findsNothing);
-        expect(s.guestScheduleSection, 7);
-        expect(s.me['section_id'], 1);
-        await t.tap(find.byKey(const ValueKey('guest-previous-day')));
-        await t.pumpAndSettle();
-        expect(s.guestScheduleDay, 4);
-        expect(find.text('رياضيات'), findsOneWidget);
-        await t.tap(find.byKey(const ValueKey('guest-next-day')));
-        await t.pumpAndSettle();
-        expect(s.guestScheduleDay, 0);
-        await t.tap(find.byKey(const ValueKey('guest-schedule-day-0')));
-        await t.pumpAndSettle();
-        await t.tap(find.text(lang == 'ar' ? 'الثلاثاء' : 'Tuesday').last);
-        await t.pumpAndSettle();
-        expect(s.guestScheduleDay, 2);
-        await s.switchGuest('teacher');
-        await t.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('guest-schedule-section')),
-          findsNothing,
-        );
-        await s.switchGuest('student');
-        await t.pumpAndSettle();
-        expect(find.text('رياضيات'), findsOneWidget);
-        await s.clear();
-        await t.pumpAndSettle();
-        expect(s.guestScheduleDay, isNull);
-        expect(s.guestScheduleSection, isNull);
+        for (final view in ['student', 'teacher', 'student']) {
+          await s.switchGuest(view);
+          await t.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('guest-schedule-section')),
+            findsNothing,
+          );
+          expect(find.byKey(const ValueKey('guest-next-day')), findsNothing);
+          if (view == 'student') {
+            expect(
+              s.section(s.me['section_id']),
+              contains('الرابع الإعدادي · أجنبي'),
+            );
+            expect(find.text('أحياء'), findsOneWidget);
+            expect(
+              find.text(lang == 'ar' ? 'جدول الغد' : 'Tomorrow’s Schedule'),
+              findsOneWidget,
+            );
+          }
+        }
         await t.pumpWidget(const SizedBox.shrink());
       },
     );

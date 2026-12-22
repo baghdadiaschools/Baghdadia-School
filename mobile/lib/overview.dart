@@ -780,102 +780,8 @@ extension Overview on SchoolState {
     );
   }
 
-  Widget guestSchedulePicker(List weeks, int sectionId, int day) {
-    String group(int id) {
-      final s = find('sections', id);
-      return "${name('classes', s['class_id'])} · ${s['name']}";
-    }
-
-    final days = DateFormat.EEEE(ar ? 'ar' : 'en').dateSymbols.WEEKDAYS;
-    void changeDay(int index) => update(() => guestScheduleDay = index % 5);
-    return stackOf([
-      const SizedBox(height: 2),
-      DropdownButtonFormField<int>(
-        key: const ValueKey('guest-schedule-section'),
-        decoration: InputDecoration(
-          labelText: tr('Grade and section', 'الصف والشعبة'),
-        ),
-        initialValue: sectionId,
-        isExpanded: true,
-        isDense: false,
-        itemHeight: null,
-        menuMaxHeight: 430,
-        items: [
-          for (final week in weeks)
-            DropdownMenuItem<int>(
-              value: week['section_id'],
-              child: Text(group(week['section_id'])),
-            ),
-        ],
-        onChanged: (id) => update(() => guestScheduleSection = id),
-      ),
-      Row(
-        children: [
-          IconButton(
-            key: const ValueKey('guest-previous-day'),
-            tooltip: tr('Previous school day', 'اليوم الدراسي السابق'),
-            onPressed: () => changeDay(day > 4 ? 4 : day - 1),
-            icon: const Icon(PhosphorIconsBold.caretLeft),
-          ),
-          Expanded(
-            child: DropdownButtonFormField<int>(
-              key: ValueKey('guest-schedule-day-$day'),
-              initialValue: day,
-              decoration: InputDecoration(labelText: tr('Weekday', 'اليوم')),
-              isExpanded: true,
-              itemHeight: null,
-              items: [
-                if (day > 4)
-                  DropdownMenuItem(value: day, child: Text(days[day])),
-                for (var i = 0; i < 5; i++)
-                  DropdownMenuItem(value: i, child: Text(days[i])),
-              ],
-              onChanged: (i) {
-                if (i != null) changeDay(i);
-              },
-            ),
-          ),
-          IconButton(
-            key: const ValueKey('guest-next-day'),
-            tooltip: tr('Next school day', 'اليوم الدراسي التالي'),
-            onPressed: () => changeDay(day > 4 ? 0 : day + 1),
-            icon: const Icon(PhosphorIconsBold.caretRight),
-          ),
-        ],
-      ),
-      if (guestScheduleDay != null)
-        TextButton.icon(
-          key: const ValueKey('guest-auto-day'),
-          onPressed: () => update(() => guestScheduleDay = null),
-          icon: const Icon(PhosphorIconsBold.calendarBlank),
-          label: Text(tr('Back to tomorrow', 'العودة إلى جدول الغد')),
-        ),
-    ], gap: 12);
-  }
-
   Widget tomorrow(BuildContext ctx, {double rowPadding = 6}) {
-    final calendar = state['calendar'];
-    final weeks = guest && student ? rows('guestWeeks') : const [];
-    final preview = weeks.isNotEmpty;
-    final sectionId = guestScheduleSection ?? me['section_id'];
-    final week =
-        weeks.where((w) => w['section_id'] == sectionId).firstOrNull ??
-        weeks.firstOrNull;
-    final tomorrowIndex = DateTime.parse(state['tomorrow']).weekday % 7;
-    final manual = preview && guestScheduleDay != null;
-    final day = guestScheduleDay ?? tomorrowIndex;
-    final List? subjects = !preview
-        ? null
-        : manual
-        ? week['days'][day]
-        : week['tomorrow'];
-    final lessons = preview
-        ? [
-            if (subjects != null)
-              for (var i = 0; i < subjects.length; i++)
-                {'slot': i + 1, 'subject_id': subjects[i]},
-          ]
-        : rows('lessons');
+    final calendar = state['calendar'], lessons = rows('lessons');
     Widget column(Iterable list) => stackOf([
       for (final (i, l) in list.indexed) ...[
         if (i != 0) const Divider(),
@@ -901,25 +807,18 @@ extension Overview on SchoolState {
                   size: 32,
                 ),
                 title: Text(
-                  manual
-                      ? tr('Weekly schedule', 'الجدول الأسبوعي')
-                      : tr('Tomorrow’s Schedule', 'جدول الغد'),
+                  tr('Tomorrow’s Schedule', 'جدول الغد'),
                   style: Ui.title.copyWith(color: Colors.white),
                 ),
                 subtitle: AnimatedSwitcher(
                   duration: Ui.shift,
                   child: Align(
-                    key: ValueKey((manual, state['tomorrow'])),
+                    key: ValueKey(state['tomorrow']),
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      manual
-                          ? name(
-                              'years',
-                              find('sections', week['section_id'])['year_id'],
-                            )
-                          : DateFormat.yMMMEd(
-                              ar ? 'ar' : 'en',
-                            ).format(DateTime.parse(state['tomorrow'])),
+                      DateFormat.yMMMEd(
+                        ar ? 'ar' : 'en',
+                      ).format(DateTime.parse(state['tomorrow'])),
                       style: const TextStyle(color: Colors.white),
                     ),
                   ),
@@ -952,9 +851,7 @@ extension Overview on SchoolState {
           child: !expanded
               ? const SizedBox.shrink()
               : stackOf([
-                  if (preview)
-                    guestSchedulePicker(weeks, week['section_id'], day),
-                  if (!manual && !calendar['school'])
+                  if (!calendar['school'])
                     blank(
                       "${label('holiday')} ${calendar['name'] ?? ''}",
                       PhosphorIconsBold.sun,
@@ -977,7 +874,7 @@ extension Overview on SchoolState {
                               ],
                             ),
                     ),
-                  if (!preview) ...downloads(rows('references')),
+                  ...downloads(rows('references')),
                 ]),
         ),
       ], gap: 10),

@@ -601,42 +601,63 @@ try {
   const previewStudent = client();
   await previewStudent("login", { code: previewCode });
   const sample = await previewStudent("state", {}, undefined, "student");
-  checkTomorrow(sample, chart.at(-1).slice(2));
-  assert.equal(sample.guestWeeks.length, 12);
-  for (const [grade, track, ...week] of chart) {
-    const id = sample.classes.find((c) => c.name === grade).id;
-    const sec = sample.sections.find(
-      (s) => s.class_id === id && s.name === track,
-    );
-    const data = sample.guestWeeks.find((w) => w.section_id === sec.id);
-    assert.deepEqual(Object.keys(data).sort(), [
-      "days",
-      "section_id",
-      "tomorrow",
-    ]);
-    const d = sample.tomorrow;
-    const pattern = (d >= start && week[new Date(d).getUTCDay()]) || "-------";
-    assert.deepEqual(
-      data.tomorrow?.map(
-        (id) => sample.subjects.find((s) => s.id === id)?.name ?? null,
-      ) ?? null,
-      d >= "2026-10-01" && d <= end
-        ? [...pattern].map((k) => subjects[k] ?? null)
-        : null,
-    );
-    assert.deepEqual(
-      data.days.map((day) =>
-        day.map((id) => sample.subjects.find((s) => s.id === id)?.name ?? null),
-      ),
-      week.map((row) => [...row].map((key) => subjects[key] ?? null)),
-    );
-  }
-  for (const view of ["teacher", "admin"])
+  const fourth = chart.find(
+    ([grade, track]) => grade === "الرابع الإعدادي" && track === "أجنبي",
+  );
+  checkTomorrow(sample, fourth.slice(2));
+  assert.deepEqual(
+    sample.classes.map((c) => c.name),
+    [fourth[0]],
+  );
+  assert.deepEqual(
+    sample.sections.map((s) => s.name),
+    [fourth[1]],
+  );
+  assert.equal(sample.me.section_id, sample.sections[0].id);
+  assert.ok(!("guestWeeks" in sample));
+  const forced = await previewStudent(
+    "state",
+    { section_id: -1, day: "2026-10-04" },
+    undefined,
+    "student",
+  );
+  assert.deepEqual(forced.lessons, sample.lessons);
+  assert.equal(forced.me.section_id, sample.me.section_id);
+  assert.equal(forced.grades[0].section_id, sample.me.section_id);
+  assert.equal(
+    forced.posts.find((p) => p.audience === "homework").section_id,
+    sample.me.section_id,
+  );
+  await previewStudent("monthly", { id: 2 }, "forbidden", "student");
+  for (const view of ["teacher", "admin"]) {
+    const data = await previewStudent("state", {}, undefined, view);
+    assert.deepEqual(data.sections, sample.sections);
     assert.ok(
-      !("guestWeeks" in (await previewStudent("state", {}, undefined, view))),
+      data.assignments.every((a) => a.section_id === sample.me.section_id),
     );
+    if (view === "admin") {
+      assert.equal(data.schedules.length, 9);
+      assert.ok(
+        data.schedules.every((m) => m.section_id === sample.me.section_id),
+      );
+      const october = data.schedules.find((m) => m.month === "2026-10-01");
+      const { rows } = await previewStudent(
+        "monthly",
+        { id: october.id },
+        undefined,
+        view,
+      );
+      assert.deepEqual(
+        rows
+          .filter((r) => r.day === "2026-10-04")
+          .map((l) => data.subjects.find((s) => s.id === l.subject_id).name),
+        [...fourth[2]].map((k) => subjects[k]),
+      );
+      await previewStudent("monthly", { id: 2 }, "forbidden", view);
+    }
+  }
   console.log(
-    "PASS guest schedule browser, 12 sections, 420 periods, guest student only",
+    "PASS guest locked to fourth preparatory English, profile and linked records, no schedule selector",
   );
   console.log(
     "PASS 12 student logins, tomorrow by section, full first week, preview school and import replay",
