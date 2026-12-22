@@ -505,6 +505,33 @@ void main() {
                     theme == 'light') {
                   await capture('settings-mobile');
                 }
+                if (width == 390) {
+                  final about = find.byKey(const ValueKey('about-app'));
+                  await t.ensureVisible(about);
+                  await t.pumpAndSettle();
+                  await t.tap(about);
+                  await t.pumpAndSettle();
+                  final phone = find.descendant(
+                    of: about,
+                    matching: find.byType(SelectableText),
+                  );
+                  expect(
+                    find.text(
+                      lang == 'en'
+                          ? 'An app Built by Yousif Mustafa Faek'
+                          : 'تطبيق من تطوير يوسف مصطفى فائق',
+                    ),
+                    findsOneWidget,
+                  );
+                  await t.ensureVisible(phone);
+                  await t.pumpAndSettle();
+                  expect(t.widget<SelectableText>(phone).data, '07721604061');
+                  expect(
+                    t.widget<SelectableText>(phone).textDirection,
+                    TextDirection.ltr,
+                  );
+                  if (role == 'teacher') await capture('about-$lang-$theme');
+                }
                 await t.tap(find.byKey(const ValueKey('close-settings')));
                 await t.pumpAndSettle();
               }

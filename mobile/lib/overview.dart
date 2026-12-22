@@ -51,7 +51,18 @@ extension Overview on SchoolState {
                   height: art * 190 / 480,
                   child: Transform.flip(
                     flipX: ar,
-                    child: CustomPaint(painter: Campus(night: ctx.dark)),
+                    child: RepaintBoundary(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: reduced || MediaQuery.disableAnimationsOf(ctx)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 1180),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, flight, _) => CustomPaint(
+                          painter: Campus(night: ctx.dark, flight: flight),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               Padding(

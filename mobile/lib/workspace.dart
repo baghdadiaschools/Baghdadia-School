@@ -1145,7 +1145,7 @@ extension Preferences on SchoolState {
               ...securityRows(ctx),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: Text(tr('Help & about', 'المساعدة وحول التطبيق')),
+                title: Text(tr('Help', 'المساعدة')),
                 children: [
                   Text(
                     tr(
@@ -1153,7 +1153,33 @@ extension Preferences on SchoolState {
                       'اسحب للأسفل للتحديث. استخدم رمز الدخول نفسه أو رمز QR على أي عدد من الأجهزة. سجّل الخروج من كل جهاز مشترك وحافظ على سرية رمزك.',
                     ),
                   ),
-                  const Text('Al-Baghdadia · 1.0.2'),
+                ],
+              ),
+              ExpansionTile(
+                key: const ValueKey('about-app'),
+                tilePadding: EdgeInsets.zero,
+                title: Text(tr('About the app', 'حول التطبيق')),
+                childrenPadding: const EdgeInsets.only(bottom: 16),
+                children: [
+                  brandLogo(56, useOriginal: true),
+                  const SizedBox(height: 12),
+                  Text(school, style: Ui.strong, textAlign: TextAlign.center),
+                  Text(tr('Version 1.0.2', 'الإصدار 1.0.2'), style: ctx.meta),
+                  const SizedBox(height: 16),
+                  Text(
+                    tr(
+                      'An app Built by Yousif Mustafa Faek',
+                      'تطبيق من تطوير يوسف مصطفى فائق',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    '07721604061',
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
+                    style: Ui.strong.copyWith(color: ctx.colors.primary),
+                  ),
                 ],
               ),
               const Divider(),

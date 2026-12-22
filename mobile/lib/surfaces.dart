@@ -13,11 +13,12 @@ class TactileSurface extends StatelessWidget {
     this.lift = false,
     this.reduced = false,
     this.primary = false,
+    this.sculpted = false,
   });
   final Widget child;
   final Color color;
   final double radius;
-  final bool down, focused, lift, reduced, primary;
+  final bool down, focused, lift, reduced, primary, sculpted;
 
   @override
   Widget build(BuildContext context) {
@@ -71,11 +72,49 @@ class TactileSurface extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: edge,
-          child: Material(type: MaterialType.transparency, child: child),
+          child: Material(
+            type: MaterialType.transparency,
+            child: sculpted
+                ? CustomPaint(
+                    painter: _TileRim(radius, context.dark, down),
+                    child: child,
+                  )
+                : child,
+          ),
         ),
       ),
     );
   }
+}
+
+// Inset edges give the square keys a shallow bevel without moving the label.
+class _TileRim extends CustomPainter {
+  const _TileRim(this.radius, this.dark, this.down);
+  final double radius;
+  final bool dark, down;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final edge = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    void lip(double dy, Color color) {
+      canvas.drawDRRect(
+        edge,
+        edge.deflate(dy.abs()).shift(Offset(0, dy)),
+        Paint()..color = color,
+      );
+    }
+
+    lip(down ? 1.2 : 2.2, Colors.white.withValues(alpha: dark ? .09 : .76));
+    lip(
+      down ? -1.5 : -3.5,
+      dark ? Colors.black38 : blue.withValues(alpha: .09),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TileRim old) =>
+      old.radius != radius || old.dark != dark || old.down != down;
 }
 
 class FramedPanel extends StatelessWidget {

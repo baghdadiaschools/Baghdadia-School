@@ -49,20 +49,19 @@ abstract final class Night {
       banner = Color(0xff1c1c20),
       sent = Color(0xff343541);
 
-  static const sun = (line: gold, fill: Color(0xffad6014)),
-      sky = (line: Color(0xff81d5ff), fill: Color(0xff206ade)),
-      mint = (line: Color(0xff71f0c0), fill: Color(0xff117961)),
-      violet = (line: Color(0xffc9acff), fill: Color(0xff7546d1)),
-      peach = (line: Color(0xffffa381), fill: Color(0xffbb423a));
-  static const accents = [sky, sun, mint, violet, peach];
+  static const sun = (line: gold, fill: blue),
+      sky = (line: link, fill: Color(0xff205ac9));
+  static const accents = [sky, sun];
 
   static ({Color line, Color fill}) accent(String feature) => switch (feature) {
-    'accounts' || 'grades' || 'manage' || 'assign' => sky,
-    'announcements' || 'broadcast' || 'news' => peach,
-    'schedule' || 'homework' || 'office' || 'catalog' => violet,
-    'attendance' || 'history' => mint,
-    'messages' || 'students' || 'send' || 'staff' => sun,
-    _ => (line: text, fill: outline),
+    'messages' ||
+    'students' ||
+    'send' ||
+    'staff' ||
+    'announcements' ||
+    'broadcast' ||
+    'news' => sun,
+    _ => sky,
   };
 }
 
@@ -341,6 +340,7 @@ class _PressState extends State<Press> {
         curve: down ? Curves.easeOut : Curves.easeOutBack,
         child: TactileSurface(
           color: fill,
+          sculpted: tile != null,
           down: down,
           focused: focused,
           reduced: widget.reduced,
@@ -462,8 +462,9 @@ Widget avatar(String name, {double size = 40}) => Builder(
 
 // The school courtyard is drawn at any scale, anchored to the end of the banner.
 class Campus extends CustomPainter {
-  const Campus({this.night = false});
+  const Campus({this.night = false, this.flight = 1});
   final bool night;
+  final double flight;
   @override
   void paint(Canvas c, Size size) {
     final scale = min(size.width / 480, size.height / 190);
@@ -525,7 +526,7 @@ class Campus extends CustomPainter {
       const Offset(38, 121),
     ]) {
       c.save();
-      c.translate(cloud.dx, cloud.dy);
+      c.translate(cloud.dx - 18 * (1 - flight), cloud.dy);
       rect(0, 0, 63, 5, distant, 3);
       circle(31, 0, 12, distant);
       circle(18, 0, 7, distant);
@@ -604,20 +605,28 @@ class Campus extends CustomPainter {
       ..moveTo(0, 92)
       ..cubicTo(66, 87, 38, 6, 100, 34);
     for (final m in path.computeMetrics()) {
-      for (double n = 0; n < m.length; n += 9) {
+      final distance = m.length * flight;
+      for (double n = 0; n < distance; n += 9) {
         c.drawPath(
-          m.extractPath(n, n + 4),
+          m.extractPath(n, min(n + 4, distance)),
           Paint()
             ..color = stone
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5,
         );
       }
+      final point = m.getTangentForOffset(distance);
+      if (point == null) continue;
+      c.save();
+      c.translate(point.position.dx, point.position.dy);
+      c.rotate(-point.angle * (1 - flight));
+      poly([-10, -9, 33, -9, 11, 13, 8, 0], gold);
+      poly([8, 0, 33, -9, 13, 4, 11, 13], ochre);
+      c.restore();
     }
-    poly([90, 25, 133, 25, 111, 47, 108, 34], gold);
-    poly([108, 34, 133, 25, 113, 38, 111, 47], ochre);
   }
 
   @override
-  bool shouldRepaint(Campus oldDelegate) => night != oldDelegate.night;
+  bool shouldRepaint(Campus oldDelegate) =>
+      night != oldDelegate.night || flight != oldDelegate.flight;
 }

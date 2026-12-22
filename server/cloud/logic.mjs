@@ -237,11 +237,13 @@ export function serve(sql, config, req, b, action, ip) {
           "update posts set due=date($1,'+1 day') where audience='homework'",
           today,
         );
+        // Only roll the original v1 preview placeholder. Published chart
+        // months (including those in the preview school) have fixed dates.
         q(
-          "update schedules set month=date($1,'+1 day','start of month')",
+          "update schedules set month=date($1,'+1 day','start of month') where id=1",
           today,
         );
-        q("update lessons set day=date($1,'+1 day')", today);
+        q("update lessons set day=date($1,'+1 day') where schedule_id=1", today);
       }
       return { session, guest: true };
     }

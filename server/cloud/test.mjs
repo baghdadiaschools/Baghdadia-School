@@ -57,6 +57,7 @@ process.env.GUEST_CODE_HASH =
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { extract } from "./snapshot.mjs";
+import { chart, subjects, start, end, year } from "./timetable.mjs";
 const require = createRequire(import.meta.url);
 const { unstable_dev } = require(
   process.env.CF_MODULES ? process.env.CF_MODULES + "/wrangler" : "wrangler",
@@ -537,6 +538,60 @@ try {
   assert.equal((await second("state")).me.mfa, false);
   console.log(
     "PASS admin TOTP enrollment, revocation, replay rejection, sign-in, disable",
+  );
+  for (let pass = 0; pass < 2; pass++)
+    assert.ok((await pool.query("install timetable")).ok);
+  await a("login", { code: adminCode });
+  const roster = await a("state");
+  assert.equal(roster.schedules.length, 109); // 108 new plus original CSV
+  const student = client();
+  const checkTomorrow = (state, week) => {
+    const day = state.tomorrow;
+    const inYear = day >= start.slice(0, 7) + "-01" && day <= end;
+    const row = (day >= start && week[new Date(day).getUTCDay()]) || "-------";
+    assert.deepEqual(
+      state.lessons.map(
+        (l) => state.subjects.find((s) => s.id === l.subject_id)?.name ?? null,
+      ),
+      inYear ? [...row].map((k) => subjects[k] ?? null) : [],
+    );
+    assert.ok(state.lessons.every((l) => l.teacher == null));
+  };
+  for (const [grade, track, ...week] of chart) {
+    const sec = roster.sections.find(
+      (s) =>
+        s.name === track &&
+        s.class_id === roster.classes.find((c) => c.name === grade).id &&
+        s.year_id === roster.years.find((y) => y.name === year).id,
+    );
+    const who = await account("Pupil", "CH-" + sec.id, "student", sec.id);
+    await student("login", { code: who.code });
+    const state = await student("state", { section_id: other });
+    assert.equal(state.me.section_id, sec.id);
+    checkTomorrow(state, week);
+    const october = roster.schedules.find(
+      (m) => m.section_id === sec.id && m.month === "2026-10-01",
+    );
+    await student("monthly", { id: october.id }, "forbidden");
+    const { rows } = await a("monthly", { id: october.id });
+    for (const [i, pattern] of week.entries()) {
+      const lessons = rows.filter((r) => r.day === "2026-10-0" + (4 + i));
+      assert.equal(lessons.length, pattern.replaceAll("-", "").length);
+      for (const l of lessons)
+        assert.equal(
+          roster.subjects.find((s) => s.id === l.subject_id).name,
+          subjects[pattern[l.slot - 1]],
+        );
+    }
+  }
+  const previewStudent = client();
+  await previewStudent("login", { code: previewCode });
+  checkTomorrow(
+    await previewStudent("state", {}, undefined, "student"),
+    chart.at(-1).slice(2),
+  );
+  console.log(
+    "PASS 12 student logins, tomorrow by section, full first week, preview school and import replay",
   );
   await pool.query("update attempts set n=25");
   await t("login", { code: changed.code }, "limit");

@@ -44,6 +44,12 @@ In the December 2026 migration the server sent a PostgreSQL v4 snapshot over HTT
 
 Preserve the binding, class, object name, migration tag, and DATA_KEY across releases. The v1 schema initializes fresh storage only. Add a versioned migration for future changes. Use backward compatible schema updates and test rollback. PostgreSQL RLS does not exist here. The only live access is the private Worker, which applies school permissions and scoped queries inside synchronous transactions. Run the full regression suite for any change to logic.mjs. The older server/main.mjs is a separate local reference implementation.
 
+## Weekly timetable for 2026–2027
+
+The school chart takes effect on 4 October 2026. The publication repeats Sunday through Thursday through 30 June 2027, an assumed cutoff because the photo gives no last day. The 12 tracks include separate أ and ب groups in each first intermediate track. Assign the matching year, grade and section in Manage accounts. Friday, Saturday and calendar closures use the existing non-school display. The school can correct individual months, including assigning teachers and times, in Monthly schedule. There are seven intentionally empty periods per week across the two senior classes.
+
+The one-time transaction in `publish-timetable.mjs` inserts missing school months, records an audit marker and independently replaces the isolated sample timetable with a copy of the chart. The sample student represents sixth preparatory Arabic. Never use this migration as the normal entry point. A replay skips the completed import, even if an administrator has since edited data. Run `node --test server/cloud/timetable.test.mjs` from the root to check all dates, blank periods, existing months and replay, and the emulator suite above to check all 12 student logins.
+
 ## Operations and recovery
 
 - The original pepper for sessions, credential lookup and MFA is encrypted with the Worker secret DATA_KEY. Its Windows DPAPI-protected recovery copy is under the deploying user's LocalAppData/Baghdadia/migration/storage.dpapi. Protect that Windows profile. Arrange an independent encrypted institutional key backup before replacing the PC. Do not rotate this key independently of the encrypted database configuration.
