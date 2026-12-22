@@ -37,13 +37,31 @@ export function query(sql, text, ...args) {
   }
   return rows;
 }
-export const localDay = (zone) =>
-  new Intl.DateTimeFormat("sv-SE", {
+// Calendar dates belong to the school, independent of the device time zone.
+// The relative delay lets clients wake up at midnight even with a skewed clock.
+export function schoolClock(zone, now = Date.now()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: zone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const { year, month, day, hour, minute, second } = Object.fromEntries(
+    parts.map((p) => [p.type, p.value]),
+  );
+  const today = `${year}-${month}-${day}`;
+  const tomorrow = new Date(Date.parse(today) + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const elapsed =
+    (Number(hour) * 3600 + Number(minute) * 60 + Number(second)) * 1000;
+  return { today, tomorrow, rolloverMs: 86400000 - elapsed - (now % 1000) };
+}
+export const localDay = (zone) => schoolClock(zone).today;
 const limits = new Map();
 export function throttle(key, max) {
   const now = Date.now();

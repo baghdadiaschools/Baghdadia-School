@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { createHmac } from "node:crypto";
 import { initialize } from "./schema.mjs";
-import { settings, throttle } from "./storage.mjs";
+import { settings, throttle, schoolClock } from "./storage.mjs";
 import { serve } from "./logic.mjs";
 const actions = new Set(
   "login state logout pulse history monthly preview publish thread send read post withdraw file grade attendance catalog remove account disable activate reset reissue delete prefs export mfaStart mfaEnable mfaDisable".split(
@@ -78,7 +78,14 @@ export class School extends DurableObject {
         u.pathname === "/healthz" &&
         ["GET", "HEAD"].includes(request.method)
       ) {
-        return json({ ready: true, backend: "cloudflare-sqlite" });
+        const { today, tomorrow } = schoolClock(config.zone);
+        return json({
+          ready: true,
+          backend: "cloudflare-sqlite",
+          zone: config.zone,
+          today,
+          tomorrow,
+        });
       }
       if (
         !u.pathname.startsWith("/api/") ||

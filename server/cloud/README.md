@@ -50,7 +50,9 @@ The school chart takes effect on 4 October 2026. The publication repeats Sunday 
 
 The one-time transaction in `publish-timetable.mjs` inserts missing school months, records an audit marker and independently replaces the isolated sample timetable with a copy of the chart. Never use this migration as the normal entry point. A replay skips the completed import, even if an administrator has since edited data. Run `node --test server/cloud/timetable.test.mjs` from the root to check all dates, blank periods, existing months and replay, and the emulator suite above to check all 12 student logins.
 
-The guest student starts in sixth preparatory Arabic. The weekly schedule picker reads the first Sunday–Thursday of the imported guest chart for all sections. The selection stays in memory during role switches and clears on sign-out or reload. It changes only the displayed week. Live edits, calendar exceptions, private attachments and teacher names are outside this preview. Regular students still receive only their assigned timetable for tomorrow.
+The server returns the school date, tomorrow and a relative delay to midnight in Asia/Baghdad. The client schedules a refresh for that boundary, checks again on resume and retries on the eight-second foreground polling cycle. The date is independent of device clocks. An offline dashboard warns when its refresh fails. Regular students receive only their assigned schedule. Their poll compares a version of the authorized lessons, calendar and attachment metadata so republishing or closing the school updates an open dashboard.
+
+The guest student starts in sixth preparatory Arabic. Automatic mode uses dated records for the selected guest section. Manual weekday browsing reads the first Sunday–Thursday of the imported guest chart, including on days off. Back to tomorrow or a change of school date restores automatic mode. The selected section stays in memory during role switches and clears on sign-out or reload. Live edits, calendar exceptions, private attachments and teacher names are outside the isolated preview.
 
 ## Operations and recovery
 

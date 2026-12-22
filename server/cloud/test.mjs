@@ -309,13 +309,26 @@ try {
     { ...schedule, csv: schedule.csv + "\n" + day + ",8,Math,,," },
     "csv",
   );
+  const oldVersion = (await s2("pulse")).scheduleVersion;
+  const otherVersion = (await x("pulse")).scheduleVersion;
   await a("publish", schedule);
-  const lessons = (await s2("state")).lessons;
+  const published = await s2("state");
+  const lessons = published.lessons;
+  assert.notEqual(published.scheduleVersion, oldVersion);
+  assert.equal((await s2("pulse")).scheduleVersion, published.scheduleVersion);
+  assert.equal((await x("pulse")).scheduleVersion, otherVersion);
+  await a("publish", {
+    ...schedule,
+    csv: schedule.csv.replace("09:00", "09:15"),
+  });
+  const corrected = (await s2("pulse")).scheduleVersion;
+  assert.notEqual(corrected, published.scheduleVersion);
   assert.equal(lessons.length, 7);
   assert.equal(lessons[0].teacher, "Tom");
   assert.equal(lessons[1].subject_id, null);
   assert.equal((await x("state")).lessons.length, 0);
   await a("catalog", { kind: "calendar", day, school: false, name: "عطلة" });
+  assert.notEqual((await s2("pulse")).scheduleVersion, corrected);
   assert.equal((await s2("state")).calendar.school, false);
   await a("catalog", { kind: "calendar", day, school: true, name: "Open" });
   assert.equal(
@@ -596,7 +609,21 @@ try {
       (s) => s.class_id === id && s.name === track,
     );
     const data = sample.guestWeeks.find((w) => w.section_id === sec.id);
-    assert.deepEqual(Object.keys(data).sort(), ["days", "section_id"]);
+    assert.deepEqual(Object.keys(data).sort(), [
+      "days",
+      "section_id",
+      "tomorrow",
+    ]);
+    const d = sample.tomorrow;
+    const pattern = (d >= start && week[new Date(d).getUTCDay()]) || "-------";
+    assert.deepEqual(
+      data.tomorrow?.map(
+        (id) => sample.subjects.find((s) => s.id === id)?.name ?? null,
+      ) ?? null,
+      d >= "2026-10-01" && d <= end
+        ? [...pattern].map((k) => subjects[k] ?? null)
+        : null,
+    );
     assert.deepEqual(
       data.days.map((day) =>
         day.map((id) => sample.subjects.find((s) => s.id === id)?.name ?? null),

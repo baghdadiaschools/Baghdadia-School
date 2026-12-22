@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { schoolClock } from "./storage.mjs";
+import { serve } from "./logic.mjs";
 import { initialize } from "./schema.mjs";
 import { chart, subjects, start, end, installChart } from "./timetable.mjs";
 
@@ -17,6 +19,80 @@ function school() {
   initialize(sql);
   return { db, sql };
 }
+
+test("Baghdad midnight, full week, year change and last day for all 12 student schedules", (t) => {
+  const zone = "Asia/Baghdad";
+  const midnight = Date.parse("2026-12-22T21:00:00Z");
+  assert.deepEqual(schoolClock(zone, midnight - 1), {
+    today: "2026-12-22",
+    tomorrow: "2026-12-23",
+    rolloverMs: 1,
+  });
+  assert.deepEqual(schoolClock(zone, midnight), {
+    today: "2026-12-23",
+    tomorrow: "2026-12-24",
+    rolloverMs: 86400000,
+  });
+  t.mock.timers.enable({ apis: ["Date"], now: midnight - 1 });
+  const { db, sql } = school();
+  t.after(() => db.close());
+  installChart(sql);
+  const pepper = randomBytes(32).toString("hex");
+  const hash = (value) =>
+    createHmac("sha256", pepper).update(value).digest("hex");
+  const config = { zone, pepper, dailyLimit: 1000 };
+  const students = chart.map(([grade, track, ...week]) => {
+    const sec = db
+      .prepare(
+        "select s.id from sections s join classes c on s.class_id=c.id where c.name=? and s.name=?",
+      )
+      .get(grade, track).id;
+    db.prepare(
+      "insert into accounts(id,name,school_id,role,section_id) values(?,?,?,'student',?)",
+    ).run(sec, grade, String(sec), sec);
+    const device = randomBytes(32).toString("hex");
+    const token = randomBytes(32).toString("hex");
+    const proof = hash("device" + device);
+    db.prepare("insert into devices(uid,proof) values(?,?)").run(sec, proof);
+    db.prepare("insert into sessions(token,uid,proof) values(?,?,?)").run(
+      hash("session" + token),
+      sec,
+      proof,
+    );
+    const headers = new Headers({ "X-Device": device, Authorization: token });
+    return {
+      week,
+      read: () => serve(sql, config, headers, {}, "state", "test"),
+    };
+  });
+  for (const [at, expected] of [
+    [midnight - 1, "2026-12-23"],
+    [midnight, "2026-12-24"],
+    [midnight + 86400000, "2026-12-25"],
+    [midnight + 2 * 86400000, "2026-12-26"],
+    [midnight + 3 * 86400000, "2026-12-27"],
+    [midnight + 4 * 86400000, "2026-12-28"],
+    [midnight + 5 * 86400000, "2026-12-29"],
+    [Date.parse("2026-12-30T21:00Z"), "2027-01-01"],
+    [Date.parse("2027-01-01T21:00Z"), "2027-01-03"],
+    [Date.parse("2027-06-28T21:00Z"), "2027-06-30"],
+    [Date.parse("2027-06-29T21:00Z"), "2027-07-01"],
+  ]) {
+    t.mock.timers.setTime(at);
+    for (const { week, read } of students) {
+      const state = read();
+      const day = new Date(expected).getUTCDay();
+      assert.equal(state.tomorrow, expected);
+      assert.equal(state.calendar.school, day < 5);
+      assert.deepEqual(
+        state.lessons.map((l) => l.subject),
+        expected > end
+          ? []
+          : [...(week[day] ?? "-------")].map((k) => subjects[k] ?? null),
+      );
+    }
+  }
+});
 
 test("all dates, period numbers, subjects and empty periods from the school chart", () => {
   const { db, sql } = school();

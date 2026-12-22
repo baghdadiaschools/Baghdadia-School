@@ -5,6 +5,9 @@ import 'widget_test.dart' show TestApi;
 
 class PreviewApi extends Api {
   Data preferences = {};
+  String today = '2026-12-12', tomorrow = '2026-12-13';
+  int delay = 86400000;
+  bool connected = true;
   @override
   Future<void> init() async {}
   @override
@@ -15,12 +18,16 @@ class PreviewApi extends Api {
       return {'prefs': preferences};
     }
     if (action == 'state') {
+      if (!connected) throw 'offline';
       final data = await (TestApi(
         guestRole!,
       )..preferences = preferences).call(action);
+      data['today'] = today;
+      data['tomorrow'] = tomorrow;
+      data['rolloverMs'] = delay;
       if (guestRole == 'student') {
-        data['calendar'] = {'school': false};
-        data['tomorrow'] = '2026-12-12';
+        final weekday = DateTime.parse(tomorrow).weekday % 7;
+        data['calendar'] = {'school': weekday < 5};
         data['classes'] = [
           {'id': 1, 'name': 'السادس الإعدادي'},
           {'id': 2, 'name': 'الأول المتوسط'},
@@ -38,6 +45,19 @@ class PreviewApi extends Api {
           for (final id in [1, 7])
             {
               'section_id': id,
+              'tomorrow': [
+                id == 1
+                    ? 1
+                    : weekday == 0
+                    ? 2
+                    : 3,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+              ],
               'days': [
                 for (var i = 0; i < 5; i++)
                   [
@@ -64,6 +84,51 @@ class PreviewApi extends Api {
 }
 
 void main() {
+  testWidgets(
+    'Midnight restores automatic mode for the selected guest section and retries after disconnection',
+    (t) async {
+      final api = PreviewApi()..delay = 5000;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpWidget(School(api: api));
+      await t.pumpAndSettle();
+      final s = t.state<SchoolState>(find.byType(School));
+      await s.login('test only');
+      await t.pumpAndSettle();
+      s.update(() {
+        s.guestScheduleSection = 7;
+        s.guestScheduleDay = 0;
+      });
+      await t.pumpAndSettle();
+      api.today = '2026-12-13';
+      api.tomorrow = '2026-12-14';
+      api.connected = false;
+      await t.pump(const Duration(seconds: 6));
+      await t.pumpAndSettle();
+      expect(s.scheduleStale, isTrue);
+      api.connected = true;
+      api.delay = 86400000;
+      await t.pump(const Duration(seconds: 8));
+      await t.pumpAndSettle();
+      expect(s.scheduleStale, isFalse);
+      expect(s.guestScheduleDay, isNull);
+      expect(s.guestScheduleSection, 7);
+      expect(s.state['tomorrow'], '2026-12-14');
+      expect(find.text('رياضيات'), findsOneWidget);
+      api.today = '2026-12-17';
+      api.tomorrow = '2026-12-18';
+      await s.poll(resumed: true);
+      await t.pumpAndSettle();
+      expect(find.textContaining('يوم عطلة'), findsOneWidget);
+      expect(find.text('رياضيات'), findsNothing);
+      await t.tap(find.byKey(const ValueKey('guest-next-day')));
+      await t.pumpAndSettle();
+      expect(s.guestScheduleDay, 0);
+      await t.tap(find.byKey(const ValueKey('guest-auto-day')));
+      await t.pumpAndSettle();
+      expect(find.textContaining('يوم عطلة'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
   for (final lang in ['ar', 'en']) {
     testWidgets(
       'Guest browses sections and weekdays in $lang without changing profile',

@@ -8,7 +8,7 @@ import {
 import { enroll, verifyFactor } from "./factor.mjs";
 import { preview } from "./schema.mjs";
 import { start as chartStart } from "./timetable.mjs";
-import { query, throttle, localDay } from "./storage.mjs";
+import { query, throttle, localDay, schoolClock } from "./storage.mjs";
 const random = () => randomBytes(32).toString("hex");
 const guestReads = new Set([
   "state",
@@ -502,13 +502,39 @@ export function serve(sql, config, req, b, action, ip) {
       uid,
     );
   }
-  const dates = () => {
-    const today = localDay(zone);
+  // Use the same scoped view for the dashboard and its change detector.
+  // Do not send another section's revision or any attachment contents.
+  const schedule = (day) => {
+    const calendar = one("select * from calendar where day=$1", day) || {
+      school: ![5, 6].includes(new Date(day).getUTCDay()),
+    };
+    const sched = one(
+      "select id from schedules where section_id=$1 and month=date($2,'start of month')",
+      sec,
+      day,
+    );
+    const lessons = sched
+      ? q(
+          `select n as slot,l.subject_id,b.name as subject,a.name as teacher,l.start_time,l.end_time
+         from slots left join lessons l on l.slot=n and l.day=$1 and l.schedule_id=$2
+         left join accounts a on a.id=l.teacher_id left join subjects b on b.id=l.subject_id order by n`,
+          day,
+          sched.id,
+        )
+      : [];
+    const references = sched
+      ? q(
+          "select id,name from files where schedule_id=$1 order by id",
+          sched.id,
+        )
+      : [];
     return {
-      today,
-      tomorrow: new Date(Date.parse(today) + 86400000)
-        .toISOString()
-        .slice(0, 10),
+      calendar,
+      lessons,
+      references,
+      scheduleVersion: digest(
+        JSON.stringify([day, sec, calendar, lessons, references]),
+      ),
     };
   };
   const counts = () =>
@@ -516,17 +542,22 @@ export function serve(sql, config, req, b, action, ip) {
       "select sender,count(*) as n,max(id) as latest from messages where (lo=$1 or hi=$1) and sender<>$1 and not seen group by sender",
       uid,
     );
-  if (action === "pulse")
+  if (action === "pulse") {
+    const dates = schoolClock(zone);
     return {
       counts: counts(),
-      ...dates(),
+      ...dates,
+      ...(student && !guest
+        ? { scheduleVersion: schedule(dates.tomorrow).scheduleVersion }
+        : {}),
       latest: one("select max(id) as id from posts p where " + visible, ...args)
         .id,
     };
+  }
   if (action === "state") {
     const state = {
       me,
-      ...dates(),
+      ...schoolClock(zone),
       people: people(),
       counts: counts(),
     };
@@ -569,6 +600,7 @@ export function serve(sql, config, req, b, action, ip) {
       state.schedules = q("select * from schedules order by month desc");
     }
     if (student) {
+      Object.assign(state, schedule(state.tomorrow));
       // The isolated preview school has a copy of the repeating chart.
       // Read one school week. No account, teacher, file or live school data
       // is needed to switch between the twelve schedules.
@@ -587,31 +619,26 @@ export function serve(sql, config, req, b, action, ip) {
             weeks.set(row.section_id, {
               section_id: row.section_id,
               days: Array.from({ length: 5 }, () => Array(7).fill(null)),
+              tomorrow: null,
             });
           weeks.get(row.section_id).days[row.weekday][row.slot - 1] =
             row.subject_id;
         }
+        // Automatic mode uses the actual dated records, even when the
+        // selected grade differs from the sample student's assigned grade.
+        for (const row of q(
+          `select s.section_id,l.slot,l.subject_id from schedules s
+             left join lessons l on l.schedule_id=s.id and l.day=$1
+            where s.month=date($1,'start of month')`,
+          state.tomorrow,
+        )) {
+          const week = weeks.get(row.section_id);
+          if (!week) continue;
+          week.tomorrow ??= Array(7).fill(null);
+          if (row.slot) week.tomorrow[row.slot - 1] = row.subject_id;
+        }
         state.guestWeeks = [...weeks.values()];
       }
-      const day = state.tomorrow;
-      state.calendar = one("select * from calendar where day=$1", day) || {
-        school: ![5, 6].includes(new Date(day).getUTCDay()),
-      };
-      const sched = one(
-        "select id from schedules where section_id=$1 and month=date($2,'start of month')",
-        sec,
-        day,
-      );
-      state.lessons = sched
-        ? q(
-            "select n as slot,l.subject_id,a.name as teacher,l.start_time,l.end_time from slots left join lessons l on l.slot=n and l.day=$1 and l.schedule_id=$2 left join accounts a on a.id=l.teacher_id order by n",
-            day,
-            sched.id,
-          )
-        : [];
-      state.references = sched
-        ? q("select id,name from files where schedule_id=$1", sched.id)
-        : [];
     }
     state.posts = q(
       `select p.*,a.name as writer,a.role as writer_role,r.uid is not null as read,r.done, coalesce((select json_group_array(json_object('id',id,'name',name)) from files where post_id=p.id),'[]') as files from posts p join accounts a on a.id=p.author left join receipts r on r.uid=$4 and r.post_id=p.id where ${visible} order by p.id desc`,

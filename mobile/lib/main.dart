@@ -142,7 +142,8 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       expanded = true,
       polling = false;
   int monthOffset = 0;
-  Timer? timer;
+  Timer? timer, _rollover;
+  bool scheduleStale = false;
   final _introDone = Completer<void>();
   List chat = [], records = [];
   int lastMessage = -1;
@@ -192,6 +193,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     dock.dispose();
     settingsRevision.dispose();
     timer?.cancel();
+    _rollover?.cancel();
     if (!_introDone.isCompleted) _introDone.complete();
     message.dispose();
     code.dispose();
@@ -202,7 +204,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      poll();
+      poll(resumed: true);
     }
   }
 
@@ -254,6 +256,8 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
   }
 
   Future<void> clear() async {
+    _rollover?.cancel();
+    scheduleStale = false;
     final wasGuest = guest;
     if (wasGuest) {
       if (widget.api == null) watchGuest('', '');
@@ -287,13 +291,30 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     }
   }
 
+  void _acceptState(Data data) {
+    if (state['today'] != data['today']) {
+      guestScheduleDay = null;
+      monthOffset = 0;
+    }
+    state = data;
+    prefs = me['prefs'] ?? {};
+    scheduleStale = false;
+    _rollover?.cancel();
+    final delay = data['rolloverMs'];
+    if (delay is int && delay > 0) {
+      _rollover = Timer(Duration(milliseconds: delay), () {
+        _rollover = null;
+        poll(midnight: true);
+      });
+    }
+  }
+
   Future<void> sync() async {
     final key = api.token;
     final view = api.guestRole;
     final data = await api.call('state');
-    if (key != api.token || view != api.guestRole) return;
-    state = data;
-    prefs = me['prefs'] ?? {};
+    if (!mounted || key != api.token || view != api.guestRole) return;
+    _acceptState(data);
     offline = false;
     notice(rows('counts'), silent: lastMessage < 0);
     update();
@@ -308,8 +329,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     try {
       final data = await api.call('state');
       if (!mounted || token != api.token) return;
-      state = data;
-      prefs = me['prefs'] ?? {};
+      _acceptState(data);
       draft = {};
       filters = {};
       query = '';
@@ -339,32 +359,46 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     lastMessage = max(lastMessage, latest);
   }
 
-  Future<void> poll() async {
+  Future<void> poll({bool resumed = false, bool midnight = false}) async {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (starting ||
-        guest ||
+        (guest && !resumed && !scheduleStale && _rollover?.isActive == true) ||
         busy ||
         polling ||
         state.isEmpty ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.detached) {
       return;
     }
     polling = true;
     final key = api.token;
+    final view = api.guestRole;
     try {
+      // A suspended tab may resume after several school days. Ask the
+      // school for the date again, without trusting the device wall clock.
+      if (guest || midnight || scheduleStale) {
+        await sync();
+        return;
+      }
       final pulse = await api.call('pulse');
-      if (key != api.token || busy) return;
+      if (!mounted || key != api.token || view != api.guestRole || busy) return;
       notice(pulse['counts']);
       state['counts'] = pulse['counts'];
-      if (page == 'thread') {
-        await loadChat();
-      }
       if (pulse['tomorrow'] != state['tomorrow'] ||
+          pulse['scheduleVersion'] != state['scheduleVersion'] ||
           pulse['latest'] != rows('posts').firstOrNull?['id']) {
         await sync();
       }
+      if (page == 'thread' && key == api.token) await loadChat();
       update();
     } catch (e) {
-      if (e == 'session' && key == api.token) await clear();
+      if (!mounted || key != api.token || view != api.guestRole) return;
+      if (e == 'session') {
+        await clear();
+      } else if (student && !scheduleStale) {
+        update(() => scheduleStale = true);
+      }
     } finally {
       polling = false;
     }

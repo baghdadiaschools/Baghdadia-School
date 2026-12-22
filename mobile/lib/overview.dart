@@ -814,7 +814,7 @@ extension Overview on SchoolState {
           IconButton(
             key: const ValueKey('guest-previous-day'),
             tooltip: tr('Previous school day', 'اليوم الدراسي السابق'),
-            onPressed: () => changeDay(day - 1),
+            onPressed: () => changeDay(day > 4 ? 4 : day - 1),
             icon: const Icon(PhosphorIconsBold.caretLeft),
           ),
           Expanded(
@@ -825,6 +825,8 @@ extension Overview on SchoolState {
               isExpanded: true,
               itemHeight: null,
               items: [
+                if (day > 4)
+                  DropdownMenuItem(value: day, child: Text(days[day])),
                 for (var i = 0; i < 5; i++)
                   DropdownMenuItem(value: i, child: Text(days[i])),
               ],
@@ -836,11 +838,18 @@ extension Overview on SchoolState {
           IconButton(
             key: const ValueKey('guest-next-day'),
             tooltip: tr('Next school day', 'اليوم الدراسي التالي'),
-            onPressed: () => changeDay(day + 1),
+            onPressed: () => changeDay(day > 4 ? 0 : day + 1),
             icon: const Icon(PhosphorIconsBold.caretRight),
           ),
         ],
       ),
+      if (guestScheduleDay != null)
+        TextButton.icon(
+          key: const ValueKey('guest-auto-day'),
+          onPressed: () => update(() => guestScheduleDay = null),
+          icon: const Icon(PhosphorIconsBold.calendarBlank),
+          label: Text(tr('Back to tomorrow', 'العودة إلى جدول الغد')),
+        ),
     ], gap: 12);
   }
 
@@ -853,11 +862,18 @@ extension Overview on SchoolState {
         weeks.where((w) => w['section_id'] == sectionId).firstOrNull ??
         weeks.firstOrNull;
     final tomorrowIndex = DateTime.parse(state['tomorrow']).weekday % 7;
-    final day = guestScheduleDay ?? (tomorrowIndex < 5 ? tomorrowIndex : 0);
+    final manual = preview && guestScheduleDay != null;
+    final day = guestScheduleDay ?? tomorrowIndex;
+    final List? subjects = !preview
+        ? null
+        : manual
+        ? week['days'][day]
+        : week['tomorrow'];
     final lessons = preview
         ? [
-            for (var i = 0; i < 7; i++)
-              {'slot': i + 1, 'subject_id': week['days'][day][i]},
+            if (subjects != null)
+              for (var i = 0; i < subjects.length; i++)
+                {'slot': i + 1, 'subject_id': subjects[i]},
           ]
         : rows('lessons');
     Widget column(Iterable list) => stackOf([
@@ -885,7 +901,7 @@ extension Overview on SchoolState {
                   size: 32,
                 ),
                 title: Text(
-                  preview
+                  manual
                       ? tr('Weekly schedule', 'الجدول الأسبوعي')
                       : tr('Tomorrow’s Schedule', 'جدول الغد'),
                   style: Ui.title.copyWith(color: Colors.white),
@@ -893,15 +909,17 @@ extension Overview on SchoolState {
                 subtitle: AnimatedSwitcher(
                   duration: Ui.shift,
                   child: Align(
-                    key: ValueKey(state['tomorrow']),
+                    key: ValueKey((manual, state['tomorrow'])),
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      preview
+                      manual
                           ? name(
                               'years',
                               find('sections', week['section_id'])['year_id'],
                             )
-                          : date(state['tomorrow']),
+                          : DateFormat.yMMMEd(
+                              ar ? 'ar' : 'en',
+                            ).format(DateTime.parse(state['tomorrow'])),
                       style: const TextStyle(color: Colors.white),
                     ),
                   ),
@@ -917,6 +935,17 @@ extension Overview on SchoolState {
             ),
           ),
         ),
+        if (scheduleStale)
+          TextButton.icon(
+            onPressed: busy ? null : () => run(sync),
+            icon: const Icon(PhosphorIconsBold.arrowClockwise),
+            label: Text(
+              tr(
+                'Schedule may be out of date. Retry',
+                'قد يكون الجدول غير محدّث. إعادة المحاولة',
+              ),
+            ),
+          ),
         AnimatedSize(
           duration: reduced ? Duration.zero : Ui.page,
           curve: Curves.easeOutCubic,
@@ -925,7 +954,7 @@ extension Overview on SchoolState {
               : stackOf([
                   if (preview)
                     guestSchedulePicker(weeks, week['section_id'], day),
-                  if (!preview && !calendar['school'])
+                  if (!manual && !calendar['school'])
                     blank(
                       "${label('holiday')} ${calendar['name'] ?? ''}",
                       PhosphorIconsBold.sun,
