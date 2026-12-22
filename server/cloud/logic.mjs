@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { enroll, verifyFactor } from "./factor.mjs";
 import { preview } from "./schema.mjs";
+import { start as chartStart } from "./timetable.mjs";
 import { query, throttle, localDay } from "./storage.mjs";
 const random = () => randomBytes(32).toString("hex");
 const guestReads = new Set([
@@ -243,7 +244,10 @@ export function serve(sql, config, req, b, action, ip) {
           "update schedules set month=date($1,'+1 day','start of month') where id=1",
           today,
         );
-        q("update lessons set day=date($1,'+1 day') where schedule_id=1", today);
+        q(
+          "update lessons set day=date($1,'+1 day') where schedule_id=1",
+          today,
+        );
       }
       return { session, guest: true };
     }
@@ -565,6 +569,30 @@ export function serve(sql, config, req, b, action, ip) {
       state.schedules = q("select * from schedules order by month desc");
     }
     if (student) {
+      // The isolated preview school has a copy of the repeating chart.
+      // Read one school week. No account, teacher, file or live school data
+      // is needed to switch between the twelve schedules.
+      if (guest) {
+        const weeks = new Map();
+        for (const row of q(
+          `select s.section_id, cast(strftime('%w', l.day) as integer) weekday,
+                  l.slot, l.subject_id
+             from schedules s join lessons l on l.schedule_id=s.id
+            where s.month=date($1,'start of month')
+              and l.day between $1 and date($1,'+4 days')
+            order by s.id,l.day,l.slot`,
+          chartStart,
+        )) {
+          if (!weeks.has(row.section_id))
+            weeks.set(row.section_id, {
+              section_id: row.section_id,
+              days: Array.from({ length: 5 }, () => Array(7).fill(null)),
+            });
+          weeks.get(row.section_id).days[row.weekday][row.slot - 1] =
+            row.subject_id;
+        }
+        state.guestWeeks = [...weeks.values()];
+      }
       const day = state.tomorrow;
       state.calendar = one("select * from calendar where day=$1", day) || {
         school: ![5, 6].includes(new Date(day).getUTCDay()),

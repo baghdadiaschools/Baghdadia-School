@@ -568,6 +568,7 @@ try {
     await student("login", { code: who.code });
     const state = await student("state", { section_id: other });
     assert.equal(state.me.section_id, sec.id);
+    assert.ok(!("guestWeeks" in state));
     checkTomorrow(state, week);
     const october = roster.schedules.find(
       (m) => m.section_id === sec.id && m.month === "2026-10-01",
@@ -586,9 +587,29 @@ try {
   }
   const previewStudent = client();
   await previewStudent("login", { code: previewCode });
-  checkTomorrow(
-    await previewStudent("state", {}, undefined, "student"),
-    chart.at(-1).slice(2),
+  const sample = await previewStudent("state", {}, undefined, "student");
+  checkTomorrow(sample, chart.at(-1).slice(2));
+  assert.equal(sample.guestWeeks.length, 12);
+  for (const [grade, track, ...week] of chart) {
+    const id = sample.classes.find((c) => c.name === grade).id;
+    const sec = sample.sections.find(
+      (s) => s.class_id === id && s.name === track,
+    );
+    const data = sample.guestWeeks.find((w) => w.section_id === sec.id);
+    assert.deepEqual(Object.keys(data).sort(), ["days", "section_id"]);
+    assert.deepEqual(
+      data.days.map((day) =>
+        day.map((id) => sample.subjects.find((s) => s.id === id)?.name ?? null),
+      ),
+      week.map((row) => [...row].map((key) => subjects[key] ?? null)),
+    );
+  }
+  for (const view of ["teacher", "admin"])
+    assert.ok(
+      !("guestWeeks" in (await previewStudent("state", {}, undefined, view))),
+    );
+  console.log(
+    "PASS guest schedule browser, 12 sections, 420 periods, guest student only",
   );
   console.log(
     "PASS 12 student logins, tomorrow by section, full first week, preview school and import replay",
