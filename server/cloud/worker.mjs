@@ -78,13 +78,14 @@ export class School extends DurableObject {
         u.pathname === "/healthz" &&
         ["GET", "HEAD"].includes(request.method)
       ) {
-        const { today, tomorrow } = schoolClock(config.zone);
+        const { today, tomorrow, scheduleDate } = schoolClock(config.zone);
         return json({
           ready: true,
           backend: "cloudflare-sqlite",
           zone: config.zone,
           today,
           tomorrow,
+          scheduleDate,
         });
       }
       if (

@@ -294,7 +294,7 @@ try {
   console.log(
     "PASS 8 devices, concurrent QR and manual login, session binding, independent logout, admin reset",
   );
-  const { tomorrow: day } = await s2("state");
+  const { scheduleDate: day, tomorrow } = await s2("state");
   await a("catalog", { kind: "calendar", day, school: true, name: "Open" });
   const schedule = {
     section_id,
@@ -438,13 +438,14 @@ try {
   console.log(
     "PASS private conversations, unread and school vs teacher audiences",
   );
-  const mark = { student_id: kid.id, section_id, day, status: "absent" };
+  // Keep this history record separate from the coverage test for today.
+  const mark = { student_id: kid.id, section_id, day: tomorrow, status: "absent" };
   await t("attendance", mark);
   await a("attendance", { ...mark, status: "late" });
   await t("attendance", { ...mark, section_id: other }, "forbidden");
   const history = {
-    from: day,
-    to: day,
+    from: mark.day,
+    to: mark.day,
     section_id,
     status: "late",
     student_id: kid.id,
@@ -558,8 +559,8 @@ try {
   const roster = await a("state");
   assert.equal(roster.schedules.length, 109); // 108 new plus original CSV
   const student = client();
-  const checkTomorrow = (state, week) => {
-    const day = state.tomorrow;
+  const checkSchedule = (state, week) => {
+    const day = state.scheduleDate;
     const inYear = day >= start.slice(0, 7) + "-01" && day <= end;
     const row = (day >= start && week[new Date(day).getUTCDay()]) || "-------";
     assert.deepEqual(
@@ -582,7 +583,7 @@ try {
     const state = await student("state", { section_id: other });
     assert.equal(state.me.section_id, sec.id);
     assert.ok(!("guestWeeks" in state));
-    checkTomorrow(state, week);
+    checkSchedule(state, week);
     const october = roster.schedules.find(
       (m) => m.section_id === sec.id && m.month === "2026-10-01",
     );
@@ -604,7 +605,7 @@ try {
   const fourth = chart.find(
     ([grade, track]) => grade === "الرابع الإعدادي" && track === "أجنبي",
   );
-  checkTomorrow(sample, fourth.slice(2));
+  checkSchedule(sample, fourth.slice(2));
   assert.deepEqual(
     sample.classes.map((c) => c.name),
     [fourth[0]],
@@ -660,7 +661,7 @@ try {
     "PASS guest locked to fourth preparatory English, profile and linked records, no schedule selector",
   );
   console.log(
-    "PASS 12 student logins, tomorrow by section, full first week, preview school and import replay",
+    "PASS 12 student logins, daily schedule by section, full first week, preview school and import replay",
   );
   await pool.query("update attempts set n=25");
   await t("login", { code: changed.code }, "limit");

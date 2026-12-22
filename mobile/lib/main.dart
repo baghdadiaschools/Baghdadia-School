@@ -301,7 +301,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     if (delay is int && delay > 0) {
       _rollover = Timer(Duration(milliseconds: delay), () {
         _rollover = null;
-        poll(midnight: true);
+        poll(rollover: true);
       });
     }
   }
@@ -356,7 +356,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     lastMessage = max(lastMessage, latest);
   }
 
-  Future<void> poll({bool resumed = false, bool midnight = false}) async {
+  Future<void> poll({bool resumed = false, bool rollover = false}) async {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (starting ||
         (guest && !resumed && !scheduleStale && _rollover?.isActive == true) ||
@@ -374,7 +374,7 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
     try {
       // A suspended tab may resume after several school days. Ask the
       // school for the date again, without trusting the device wall clock.
-      if (guest || midnight || scheduleStale) {
+      if (guest || rollover || scheduleStale) {
         await sync();
         return;
       }
@@ -382,7 +382,8 @@ class SchoolState extends State<School> with WidgetsBindingObserver {
       if (!mounted || key != api.token || view != api.guestRole || busy) return;
       notice(pulse['counts']);
       state['counts'] = pulse['counts'];
-      if (pulse['tomorrow'] != state['tomorrow'] ||
+      if (pulse['today'] != state['today'] ||
+          pulse['scheduleDate'] != state['scheduleDate'] ||
           pulse['scheduleVersion'] != state['scheduleVersion'] ||
           pulse['latest'] != rows('posts').firstOrNull?['id']) {
         await sync();

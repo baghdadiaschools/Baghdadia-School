@@ -8,6 +8,7 @@ class PreviewApi extends Api {
   String today = '2026-12-12', tomorrow = '2026-12-13';
   int delay = 86400000;
   bool connected = true;
+  bool beforeNoon = false;
   @override
   Future<void> init() async {}
   @override
@@ -24,9 +25,10 @@ class PreviewApi extends Api {
       )..preferences = preferences).call(action);
       data['today'] = today;
       data['tomorrow'] = tomorrow;
+      data['scheduleDate'] = beforeNoon ? today : tomorrow;
       data['rolloverMs'] = delay;
       if (guestRole == 'student') {
-        final weekday = DateTime.parse(tomorrow).weekday % 7;
+        final weekday = DateTime.parse(data['scheduleDate']).weekday % 7;
         data['calendar'] = {'school': weekday < 5};
         data['classes'] = [
           {'id': 1, 'name': 'الرابع الإعدادي'},
@@ -48,7 +50,7 @@ class PreviewApi extends Api {
 
 void main() {
   testWidgets(
-    'Fixed guest schedule rolls over at midnight and retries after disconnection',
+    'Guest keeps lessons at midnight, recovers offline and advances at noon',
     (t) async {
       final api = PreviewApi()..delay = 5000;
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -60,17 +62,25 @@ void main() {
       expect(find.text('أحياء'), findsOneWidget);
       api.today = '2026-12-13';
       api.tomorrow = '2026-12-14';
+      api.beforeNoon = true;
       api.connected = false;
       await t.pump(const Duration(seconds: 6));
       await t.pumpAndSettle();
       expect(s.scheduleStale, isTrue);
       api.connected = true;
-      api.delay = 86400000;
       await t.pump(const Duration(seconds: 8));
       await t.pumpAndSettle();
       expect(s.scheduleStale, isFalse);
       expect(s.me['section_id'], 1);
-      expect(s.state['tomorrow'], '2026-12-14');
+      expect(s.state['scheduleDate'], '2026-12-13');
+      expect(find.text('جدول اليوم'), findsOneWidget);
+      expect(find.text('أحياء'), findsOneWidget);
+      api.beforeNoon = false;
+      api.delay = 43200000;
+      await t.pump(const Duration(seconds: 6));
+      await t.pumpAndSettle();
+      expect(s.state['scheduleDate'], '2026-12-14');
+      expect(find.text('جدول الغد'), findsOneWidget);
       expect(find.text('جرائم البعث'), findsOneWidget);
       api.today = '2026-12-17';
       api.tomorrow = '2026-12-18';

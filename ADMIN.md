@@ -41,7 +41,7 @@ date,lesson,subject,teacher_id,start,end
 2026-12-13,2,English,,,
 ```
 
-Review the preview and correct any row numbers reported. Slots must be 1 through 7, unique per day and inside the selected month. Publication replaces the entire selected month for this section. PDF and image references are for reading only. Check tomorrow's actual date and any calendar exception on the student screen.
+Review the preview and correct any row numbers reported. Slots must be 1 through 7, unique per day and inside the selected month. Publication replaces the entire selected month for this section. PDF and image references are for reading only. Check the displayed date and calendar exceptions on the student screen. The schedule shows today before noon and tomorrow from noon onward, using Baghdad time.
 
 ## Teaching, communication and attendance
 

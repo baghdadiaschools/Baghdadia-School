@@ -308,7 +308,7 @@ try {
   console.log(
     "PASS 8 devices, concurrent QR and manual login, session binding, independent logout, admin reset",
   );
-  const { tomorrow: day } = await s2("state");
+  const { scheduleDate: day, tomorrow } = await s2("state");
   await a("catalog", { kind: "calendar", day, school: true, name: "Open" });
   const schedule = {
     section_id,
@@ -439,13 +439,14 @@ try {
   console.log(
     "PASS private conversations, unread and school vs teacher audiences",
   );
-  const mark = { student_id: kid.id, section_id, day, status: "absent" };
+  // Keep this history record separate from the coverage test for today.
+  const mark = { student_id: kid.id, section_id, day: tomorrow, status: "absent" };
   await t("attendance", mark);
   await a("attendance", { ...mark, status: "late" });
   await t("attendance", { ...mark, section_id: other }, "forbidden");
   const history = {
-    from: day,
-    to: day,
+    from: mark.day,
+    to: mark.day,
     section_id,
     status: "late",
     student_id: kid.id,

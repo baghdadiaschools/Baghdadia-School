@@ -1,4 +1,5 @@
 import express from "express";
+import { schoolClock } from "./cloud/storage.mjs";
 import { guard, event, safeFile, throttle, timeouts } from "./guard.mjs";
 import { enroll, verifyFactor } from "./factor.mjs";
 import helmet from "helmet";
@@ -644,11 +645,6 @@ app.post("/api/:action", async (req, res) => {
           uid,
         );
       }
-      const dates = async () =>
-        one(
-          "select (now() at time zone $1)::date as today,(now() at time zone $1)::date+1 as tomorrow",
-          SCHOOL_TZ,
-        );
       const counts = () =>
         q(
           "select sender,count(*)::int as n,max(id) as latest from messages where (lo=$1 or hi=$1) and sender<>$1 and not seen group by sender",
@@ -657,7 +653,7 @@ app.post("/api/:action", async (req, res) => {
       if (action === "pulse")
         return {
           counts: await counts(),
-          ...(await dates()),
+          ...schoolClock(SCHOOL_TZ),
           latest: (
             await one(
               "select max(id) as id from posts p where " + visible,
@@ -668,7 +664,7 @@ app.post("/api/:action", async (req, res) => {
       if (action === "state") {
         const state = {
           me,
-          ...(await dates()),
+          ...schoolClock(SCHOOL_TZ),
           people: await people(),
           counts: await counts(),
         };
@@ -713,7 +709,7 @@ app.post("/api/:action", async (req, res) => {
           );
         }
         if (student) {
-          const day = state.tomorrow;
+          const day = state.scheduleDate;
           state.calendar = (await one(
             "select * from calendar where day=$1",
             day,

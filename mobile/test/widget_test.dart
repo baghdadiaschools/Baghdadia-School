@@ -74,11 +74,13 @@ class TestApi extends Api {
 class ScheduleApi extends TestApi {
   ScheduleApi() : super('student');
   int revision = 1;
-  String tomorrow = '2026-12-23';
+  String scheduleDate = '2026-12-23';
   @override
   Future<Data> call(String action, [Data body = const {}]) async {
     final data = await super.call(action, body);
-    data['tomorrow'] = tomorrow;
+    data['today'] = '2026-12-23';
+    data['tomorrow'] = '2026-12-24';
+    data['scheduleDate'] = scheduleDate;
     data['scheduleVersion'] = '$revision';
     data['rolloverMs'] = 12000;
     data['calendar'] = {'school': revision != 2};
@@ -88,23 +90,27 @@ class ScheduleApi extends TestApi {
 
 void main() {
   testWidgets(
-    'Open student dashboard follows calendar edits and midnight without manual refresh',
+    'Open student dashboard follows calendar edits and noon without manual refresh',
     (t) async {
       final api = ScheduleApi();
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await t.pumpWidget(School(api: api));
       await t.pumpAndSettle();
       final s = t.state<SchoolState>(find.byType(School));
+      expect(find.text('جدول اليوم'), findsOneWidget);
+      expect(find.byKey(const ValueKey('2026-12-23')), findsOneWidget);
       api.revision = 2;
       await t.pump(const Duration(seconds: 8));
       await t.pumpAndSettle();
       expect(s.state['scheduleVersion'], '2');
       expect(find.textContaining('يوم عطلة'), findsOneWidget);
       api.revision = 3;
-      api.tomorrow = '2026-12-24';
+      api.scheduleDate = '2026-12-24';
       await t.pump(const Duration(seconds: 12));
       await t.pumpAndSettle();
-      expect(s.state['tomorrow'], '2026-12-24');
+      expect(s.state['scheduleDate'], '2026-12-24');
+      expect(find.text('جدول الغد'), findsOneWidget);
+      expect(find.byKey(const ValueKey('2026-12-24')), findsOneWidget);
       expect(find.textContaining('يوم عطلة'), findsNothing);
       expect(
         find.byKey(const ValueKey('guest-schedule-section')),

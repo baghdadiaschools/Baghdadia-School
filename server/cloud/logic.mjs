@@ -547,7 +547,7 @@ export function serve(sql, config, req, b, action, ip) {
       counts: counts(),
       ...dates,
       ...(student && !guest
-        ? { scheduleVersion: schedule(dates.tomorrow).scheduleVersion }
+        ? { scheduleVersion: schedule(dates.scheduleDate).scheduleVersion }
         : {}),
       latest: one("select max(id) as id from posts p where " + visible, ...args)
         .id,
@@ -612,7 +612,7 @@ export function serve(sql, config, req, b, action, ip) {
         : q("select * from schedules order by month desc");
     }
     if (student) {
-      Object.assign(state, schedule(state.tomorrow));
+      Object.assign(state, schedule(state.scheduleDate));
     }
     state.posts = q(
       `select p.*,a.name as writer,a.role as writer_role,r.uid is not null as read,r.done, coalesce((select json_group_array(json_object('id',id,'name',name)) from files where post_id=p.id),'[]') as files from posts p join accounts a on a.id=p.author left join receipts r on r.uid=$4 and r.post_id=p.id where ${visible} order by p.id desc`,

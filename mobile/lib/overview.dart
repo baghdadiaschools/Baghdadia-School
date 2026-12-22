@@ -677,7 +677,7 @@ extension Overview on SchoolState {
         );
         final lead = student
             ? Reveal(
-                tomorrow(
+                dailySchedule(
                   ctx,
                   rowPadding: wide
                       ? max(6.0, 6 + (width * 1.5 + 8 - 442) / 14)
@@ -780,7 +780,8 @@ extension Overview on SchoolState {
     );
   }
 
-  Widget tomorrow(BuildContext ctx, {double rowPadding = 6}) {
+  Widget dailySchedule(BuildContext ctx, {double rowPadding = 6}) {
+    final String day = state['scheduleDate'] ?? state['tomorrow'];
     final calendar = state['calendar'], lessons = rows('lessons');
     Widget column(Iterable list) => stackOf([
       for (final (i, l) in list.indexed) ...[
@@ -807,18 +808,20 @@ extension Overview on SchoolState {
                   size: 32,
                 ),
                 title: Text(
-                  tr('Tomorrow’s Schedule', 'جدول الغد'),
+                  day == state['today']
+                      ? tr('Today’s Schedule', 'جدول اليوم')
+                      : tr('Tomorrow’s Schedule', 'جدول الغد'),
                   style: Ui.title.copyWith(color: Colors.white),
                 ),
                 subtitle: AnimatedSwitcher(
                   duration: Ui.shift,
                   child: Align(
-                    key: ValueKey(state['tomorrow']),
+                    key: ValueKey(day),
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
                       DateFormat.yMMMEd(
                         ar ? 'ar' : 'en',
-                      ).format(DateTime.parse(state['tomorrow'])),
+                      ).format(DateTime.parse(day)),
                       style: const TextStyle(color: Colors.white),
                     ),
                   ),

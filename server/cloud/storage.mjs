@@ -38,7 +38,7 @@ export function query(sql, text, ...args) {
   return rows;
 }
 // Calendar dates belong to the school, independent of the device time zone.
-// The relative delay lets clients wake up at midnight even with a skewed clock.
+// Noon advances the lessons. Midnight changes the label and calendar date only.
 export function schoolClock(zone, now = Date.now()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: zone,
@@ -59,7 +59,13 @@ export function schoolClock(zone, now = Date.now()) {
     .slice(0, 10);
   const elapsed =
     (Number(hour) * 3600 + Number(minute) * 60 + Number(second)) * 1000;
-  return { today, tomorrow, rolloverMs: 86400000 - elapsed - (now % 1000) };
+  const beforeNoon = Number(hour) < 12;
+  return {
+    today,
+    tomorrow,
+    scheduleDate: beforeNoon ? today : tomorrow,
+    rolloverMs: (beforeNoon ? 43200000 : 86400000) - elapsed - (now % 1000),
+  };
 }
 export const localDay = (zone) => schoolClock(zone).today;
 const limits = new Map();

@@ -20,18 +20,33 @@ function school() {
   return { db, sql };
 }
 
-test("Baghdad midnight, full week, year change and last day for all 12 student schedules", (t) => {
+test("Baghdad noon and midnight, full week, year change and last day for all 12 student schedules", (t) => {
   const zone = "Asia/Baghdad";
   const midnight = Date.parse("2026-12-22T21:00:00Z");
+  const noon = Date.parse("2026-12-23T09:00:00Z");
   assert.deepEqual(schoolClock(zone, midnight - 1), {
     today: "2026-12-22",
     tomorrow: "2026-12-23",
+    scheduleDate: "2026-12-23",
     rolloverMs: 1,
   });
   assert.deepEqual(schoolClock(zone, midnight), {
     today: "2026-12-23",
     tomorrow: "2026-12-24",
-    rolloverMs: 86400000,
+    scheduleDate: "2026-12-23",
+    rolloverMs: 43200000,
+  });
+  assert.deepEqual(schoolClock(zone, noon - 1), {
+    today: "2026-12-23",
+    tomorrow: "2026-12-24",
+    scheduleDate: "2026-12-23",
+    rolloverMs: 1,
+  });
+  assert.deepEqual(schoolClock(zone, noon), {
+    today: "2026-12-23",
+    tomorrow: "2026-12-24",
+    scheduleDate: "2026-12-24",
+    rolloverMs: 43200000,
   });
   t.mock.timers.enable({ apis: ["Date"], now: midnight - 1 });
   const { db, sql } = school();
@@ -62,27 +77,32 @@ test("Baghdad midnight, full week, year change and last day for all 12 student s
     const headers = new Headers({ "X-Device": device, Authorization: token });
     return {
       week,
-      read: () => serve(sql, config, headers, {}, "state", "test"),
+      read: (action) => serve(sql, config, headers, {}, action, "test"),
     };
   });
   for (const [at, expected] of [
     [midnight - 1, "2026-12-23"],
-    [midnight, "2026-12-24"],
-    [midnight + 86400000, "2026-12-25"],
-    [midnight + 2 * 86400000, "2026-12-26"],
-    [midnight + 3 * 86400000, "2026-12-27"],
-    [midnight + 4 * 86400000, "2026-12-28"],
-    [midnight + 5 * 86400000, "2026-12-29"],
-    [Date.parse("2026-12-30T21:00Z"), "2027-01-01"],
-    [Date.parse("2027-01-01T21:00Z"), "2027-01-03"],
-    [Date.parse("2027-06-28T21:00Z"), "2027-06-30"],
-    [Date.parse("2027-06-29T21:00Z"), "2027-07-01"],
+    [midnight, "2026-12-23"],
+    [noon - 1, "2026-12-23"],
+    [noon, "2026-12-24"],
+    [noon + 86400000, "2026-12-25"],
+    [noon + 2 * 86400000, "2026-12-26"],
+    [noon + 3 * 86400000, "2026-12-27"],
+    [noon + 4 * 86400000, "2026-12-28"],
+    [noon + 5 * 86400000, "2026-12-29"],
+    [Date.parse("2026-12-31T09:00Z"), "2027-01-01"],
+    [Date.parse("2027-01-02T09:00Z"), "2027-01-03"],
+    [Date.parse("2027-06-29T09:00Z"), "2027-06-30"],
+    [Date.parse("2027-06-30T09:00Z"), "2027-07-01"],
   ]) {
     t.mock.timers.setTime(at);
     for (const { week, read } of students) {
-      const state = read();
+      const state = read("state");
+      const pulse = read("pulse");
       const day = new Date(expected).getUTCDay();
-      assert.equal(state.tomorrow, expected);
+      assert.equal(state.scheduleDate, expected);
+      assert.equal(pulse.scheduleDate, expected);
+      assert.equal(pulse.scheduleVersion, state.scheduleVersion);
       assert.equal(state.calendar.school, day < 5);
       assert.deepEqual(
         state.lessons.map((l) => l.subject),
